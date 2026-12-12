@@ -3,6 +3,7 @@ import { X, Search, Volume2, Music } from 'lucide-react';
 import { getFamilyChordGroups } from '../../utils/familyChords';
 import { sound } from '../../utils/audioEngine';
 import { CHROMATIC_NOTES } from '../../data/constants';
+import { CHORD_FORMULAS } from '../../data/chordFormulas';
 
 export interface ChordDrawerModalProps {
   isOpen: boolean;
@@ -105,23 +106,11 @@ export const ChordDrawerModal: React.FC<ChordDrawerModalProps> = ({
     (b) => b.name.toLowerCase().includes(query) || b.role.toLowerCase().includes(query)
   );
 
-  const DICT_QUALITIES = [
-    { suffix: '', label: 'Mayor', intervals: [0, 4, 7] },
-    { suffix: 'm', label: 'Minor', intervals: [0, 3, 7] },
-    { suffix: '7', label: '7th Dominan', intervals: [0, 4, 7, 10] },
-    { suffix: 'maj7', label: 'Major 7th', intervals: [0, 4, 7, 11] },
-    { suffix: 'm7', label: 'Minor 7th', intervals: [0, 3, 7, 10] },
-    { suffix: 'm9', label: 'Minor 9th', intervals: [0, 3, 7, 10, 14] },
-    { suffix: 'maj9', label: 'Major 9th', intervals: [0, 4, 7, 11, 14] },
-    { suffix: 'sus4', label: 'Sus4', intervals: [0, 5, 7] },
-    { suffix: 'sus2', label: 'Sus2', intervals: [0, 2, 7] },
-    { suffix: 'add9', label: 'Add9', intervals: [0, 4, 7, 14] },
-    { suffix: '6', label: 'Major 6th', intervals: [0, 4, 7, 9] },
-    { suffix: 'm6', label: 'Minor 6th', intervals: [0, 3, 7, 9] },
-    { suffix: 'dim', label: 'Diminished', intervals: [0, 3, 6] },
-    { suffix: 'aug', label: 'Augmented', intervals: [0, 4, 8] },
-    { suffix: '5', label: 'Power Chord', intervals: [0, 7] },
-  ];
+  const DICT_QUALITIES = Object.values(CHORD_FORMULAS).map((formula) => ({
+    suffix: formula.symbol,
+    label: formula.name,
+    intervals: formula.intervals,
+  }));
 
   const scaleTypeName = chordGroup.scaleType === 'harmonic-minor' ? 'Harmonic Minor' : chordGroup.scaleType === 'melodic-minor' ? 'Melodic Minor' : chordGroup.scaleType === 'natural-minor' ? 'Natural Minor' : 'Mayor';
 

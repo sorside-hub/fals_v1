@@ -1,21 +1,23 @@
-import { CHROMATIC_NOTES } from '../data/constants';
+import { CHROMATIC_NOTES, ENHARMONIC_EQUIVALENTS } from '../data/constants';
 import { CHORD_FORMULAS } from '../data/chordFormulas';
-import { SCALES } from '../data/scales';
 
-// Helper to calculate notes of a scale
-export function getScaleNotes(root: string, scaleKey: string): string[] {
-  const scale = SCALES[scaleKey] || SCALES['major'];
-  const rootIdx = CHROMATIC_NOTES.indexOf(root);
-  if (rootIdx === -1) return [];
-  return scale.intervals.map(interval => {
-    return CHROMATIC_NOTES[(rootIdx + interval) % 12];
-  });
+export function normalizeNoteName(note: string): string | null {
+  if (!note) return null;
+  const trimmed = note.trim().replace('♭', 'b').replace('♯', '#');
+  const match = trimmed.match(/^([A-Ga-g])([b#]?)$/);
+  if (!match) return null;
+  const formatted = match[1].toUpperCase() + (match[2] ? match[2].toLowerCase() : '');
+  const normalized = ENHARMONIC_EQUIVALENTS[formatted] || formatted;
+  return CHROMATIC_NOTES.includes(normalized) ? normalized : null;
 }
 
-// Helper to calculate notes of a chord
+// Helper to calculate notes of a chord (returns [] if root or chordKey is invalid — no silent fallback)
 export function getChordNotes(root: string, chordKey: string): string[] {
-  const formula = CHORD_FORMULAS[chordKey] || CHORD_FORMULAS['major'];
-  const rootIdx = CHROMATIC_NOTES.indexOf(root);
+  const formula = CHORD_FORMULAS[chordKey];
+  if (!formula) return [];
+  const normalizedRoot = normalizeNoteName(root);
+  if (!normalizedRoot) return [];
+  const rootIdx = CHROMATIC_NOTES.indexOf(normalizedRoot);
   if (rootIdx === -1) return [];
   return formula.intervals.map(interval => {
     return CHROMATIC_NOTES[(rootIdx + interval) % 12];

@@ -1,7 +1,10 @@
 import { CHROMATIC_NOTES } from '../data/constants';
 import { CHORD_FORMULAS } from '../data/chordFormulas';
+import { normalizeNoteName } from './musicCalculations';
 
 export interface ParsedChord {
+  isValid: boolean;
+  error?: string;
   rawSymbol: string;
   root: string;
   type: string;
@@ -13,142 +16,166 @@ export interface ParsedChord {
   formulaNames: string;
 }
 
+const SECTION_KEYWORDS = /^(verse|chorus|bridge|intro|outro|pre-chorus|post-chorus|solo|hook|interlude|tag|refrain|ending|break|part|section|structure|drop|instrumental|coda|prechorus|postchorus|final-chorus|re-intro)/i;
+
 /**
- * Parses any chord symbol (e.g. "C", "Am", "G7", "Cmaj7", "C/G", "D/F#", "Dsus2")
- * into its root note, slash bass, intervals, chord notes, and music theory metadata.
+ * Resolves a chord suffix string to a canonical key in CHORD_FORMULAS.
+ * Preserves case sensitivity where needed (e.g. 'M' = Major vs 'm' = Minor, 'M7' = Major 7 vs 'm7' = Minor 7).
+ * Returns null if the suffix is unrecognized (NO silent fallback).
  */
-export function parseChordSymbol(symbol: string): ParsedChord {
-  const clean = symbol.trim().replace(/[\[\]]/g, '');
+function resolveFormulaKey(rawSuffix: string): string | null {
+  const s = rawSuffix.trim();
 
-  // Split by slash if present (e.g., C/G -> main="C", slashBass="G")
+  // Case-sensitive checks first
+  if (s === '' || s === 'M' || s === 'Maj' || s === 'maj') return 'major';
+  if (s === 'M7' || s === 'Maj7') return 'maj7';
+  if (s === 'M9' || s === 'Maj9') return 'maj9';
+  if (s === 'M6' || s === 'Maj6') return 'maj6';
+  if (s === 'mM7' || s === 'm(M7)' || s === 'm(maj7)') return 'mmaj7';
+
+  const lower = s.toLowerCase();
+
+  switch (lower) {
+    case 'major':
+      return 'major';
+    case 'm':
+    case 'min':
+    case '-':
+      return 'minor';
+    case 'mmaj7':
+    case 'minmaj7':
+    case 'm/maj7':
+    case 'min(maj7)':
+      return 'mmaj7';
+    case 'maj7':
+    case 'major7':
+      return 'maj7';
+    case 'm7':
+    case 'min7':
+    case '-7':
+      return 'm7';
+    case 'm9':
+    case 'min9':
+    case '-9':
+      return 'm9';
+    case 'maj9':
+    case 'major9':
+      return 'maj9';
+    case '9':
+    case 'dom9':
+      return 'dom9';
+    case '11':
+    case 'dom11':
+      return 'dom11';
+    case '7sus4':
+    case '7sus':
+      return '7sus4';
+    case '7':
+    case 'dom7':
+      return 'dom7';
+    case 'sus2':
+      return 'sus2';
+    case 'sus4':
+    case 'sus':
+      return 'sus4';
+    case 'add9':
+    case 'add2':
+    case '2':
+      return 'add9';
+    case '6':
+    case 'maj6':
+      return 'maj6';
+    case 'm6':
+    case 'min6':
+      return 'm6';
+    case 'dim7':
+    case 'o7':
+    case '°7':
+      return 'dim7';
+    case 'm7b5':
+    case 'min7b5':
+    case 'halfdim':
+    case 'ø':
+    case 'ø7':
+      return 'm7b5';
+    case 'dim':
+    case 'o':
+    case '°':
+      return 'dim';
+    case 'aug7':
+    case '+7':
+    case '7#5':
+      return 'aug7';
+    case 'aug':
+    case '+':
+      return 'aug';
+    case '5':
+    case 'power5':
+      return 'power5';
+    default:
+      return null;
+  }
+}
+
+/**
+ * Strictly parses a chord symbol (e.g. "C", "Am", "F#m7", "Cmaj7", "C/G", "D/F#").
+ * Returns null if the symbol is not a valid chord (NO silent fallback).
+ */
+export function tryParseChordSymbol(symbol: string): ParsedChord | null {
+  if (!symbol) return null;
+  const clean = symbol.trim().replace(/[\[\]]/g, '').replace('♭', 'b').replace('♯', '#');
+  if (!clean) return null;
+
+  // Never treat song section tags as chords
+  if (SECTION_KEYWORDS.test(clean)) return null;
+
+  // Handle slash chords strictly (must have at most one '/')
   const parts = clean.split('/');
+  if (parts.length > 2) return null;
+
   const mainPart = parts[0].trim();
-  const rawBass = parts[1] ? parts[1].trim() : null;
+  const hasSlash = parts.length === 2;
+  const rawBass = hasSlash ? parts[1].trim() : null;
 
-  // Extract root note: [A-G] followed optionally by '#' or 'b'
-  const match = mainPart.match(/^([A-G][b#]?)(.*)$/i);
-  if (!match) {
-    return {
-      rawSymbol: clean || 'C',
-      root: 'C',
-      type: 'major',
-      intervals: [0, 4, 7],
-      notes: ['C', 'E', 'G'],
-      displayName: `${clean || 'C'} Mayor`,
-      feeling: 'Terang dan harmonis',
-      formulaNames: '1 - 3 - 5',
-    };
-  }
+  if (hasSlash && !rawBass) return null;
 
-  // Normalize root to uppercase chromatic convention
-  let root = match[1].charAt(0).toUpperCase();
-  if (match[1].length > 1) {
-    const acc = match[1].charAt(1).toLowerCase();
-    if (acc === '#' || acc === 'b') {
-      root += acc;
-    }
-  }
+  // Extract root note [A-G] followed optionally by '#' or 'b'
+  const match = mainPart.match(/^([A-Ga-g][b#]?)(.*)$/);
+  if (!match) return null;
 
-  // Map flat notes to sharp equivalents if not directly in CHROMATIC_NOTES
-  let chromaticRoot = root;
-  if (!CHROMATIC_NOTES.includes(chromaticRoot)) {
-    const flatToSharp: Record<string, string> = {
-      'Db': 'C#',
-      'Eb': 'D#',
-      'Gb': 'F#',
-      'Ab': 'G#',
-      'Bb': 'A#',
-    };
-    if (flatToSharp[root]) {
-      chromaticRoot = flatToSharp[root];
-    }
-  }
+  const chromaticRoot = normalizeNoteName(match[1]);
+  if (!chromaticRoot) return null;
 
-  // Normalize bass note if present
   let chromaticBass: string | undefined = undefined;
   if (rawBass) {
-    let bRoot = rawBass.charAt(0).toUpperCase();
-    if (rawBass.length > 1) {
-      const acc = rawBass.charAt(1).toLowerCase();
-      if (acc === '#' || acc === 'b') {
-        bRoot += acc;
-      }
-    }
-    const flatToSharp: Record<string, string> = {
-      'Db': 'C#',
-      'Eb': 'D#',
-      'Gb': 'F#',
-      'Ab': 'G#',
-      'Bb': 'A#',
-    };
-    chromaticBass = flatToSharp[bRoot] || bRoot;
-    if (!CHROMATIC_NOTES.includes(chromaticBass)) {
-      chromaticBass = undefined;
-    }
+    const normalizedBass = normalizeNoteName(rawBass);
+    if (!normalizedBass) return null;
+    chromaticBass = normalizedBass;
   }
 
-  const suffix = match[2].trim().toLowerCase();
+  const formulaKey = resolveFormulaKey(match[2]);
+  if (!formulaKey) return null;
 
-  let formulaKey = 'major';
-  if (suffix === 'm' || suffix === 'min' || suffix === '-') {
-    formulaKey = 'minor';
-  } else if (suffix === 'mmaj7' || suffix === 'minmaj7') {
-    formulaKey = 'mmaj7';
-  } else if (suffix === 'maj7' || suffix === 'm7+' || suffix === 'major7') {
-    formulaKey = 'maj7';
-  } else if (suffix === 'm7' || suffix === 'min7' || suffix === '-7') {
-    formulaKey = 'm7';
-  } else if (suffix === 'm9') {
-    formulaKey = 'm9';
-  } else if (suffix === 'maj9') {
-    formulaKey = 'maj9';
-  } else if (suffix === '9' || suffix === 'dom9') {
-    formulaKey = 'dom9';
-  } else if (suffix === '11' || suffix === 'dom11') {
-    formulaKey = 'dom11';
-  } else if (suffix === '7sus4' || suffix === '7sus') {
-    formulaKey = '7sus4';
-  } else if (suffix === '7' || suffix === 'dom7') {
-    formulaKey = 'dom7';
-  } else if (suffix === 'sus2') {
-    formulaKey = 'sus2';
-  } else if (suffix === 'sus4' || suffix === 'sus') {
-    formulaKey = 'sus4';
-  } else if (suffix === 'add9' || suffix === '2') {
-    formulaKey = 'add9';
-  } else if (suffix === '6') {
-    formulaKey = 'maj6';
-  } else if (suffix === 'm6') {
-    formulaKey = 'm6';
-  } else if (suffix === 'dim7') {
-    formulaKey = 'dim7';
-  } else if (suffix === 'm7b5' || suffix === 'halfdim') {
-    formulaKey = 'm7b5';
-  } else if (suffix === 'dim' || suffix === 'o') {
-    formulaKey = 'dim';
-  } else if (suffix === 'aug7' || suffix === '+7') {
-    formulaKey = 'aug7';
-  } else if (suffix === 'aug' || suffix === '+') {
-    formulaKey = 'aug';
-  } else if (suffix === '5') {
-    formulaKey = 'power5';
-  }
+  const formula = CHORD_FORMULAS[formulaKey];
+  if (!formula) return null;
 
-  const formula = CHORD_FORMULAS[formulaKey] || CHORD_FORMULAS['major'];
   const rootIdx = CHROMATIC_NOTES.indexOf(chromaticRoot);
+  if (rootIdx === -1) return null;
 
-  let notes = rootIdx !== -1
-    ? formula.intervals.map(semitones => CHROMATIC_NOTES[(rootIdx + semitones) % 12])
-    : ['C', 'E', 'G'];
+  const baseNotes = formula.intervals.map(
+    (semitones) => CHROMATIC_NOTES[(rootIdx + semitones) % 12]
+  );
 
-  // If slash bass note is present and not already in notes, include it
+  // Deduplicate display notes while preserving order, prepend non-chord slash bass if needed
+  const notes = [...baseNotes];
   if (chromaticBass && !notes.includes(chromaticBass)) {
-    notes = [chromaticBass, ...notes];
+    notes.unshift(chromaticBass);
   }
 
   const bassLabel = chromaticBass ? ` (Bass ${chromaticBass})` : '';
 
   return {
+    isValid: true,
     rawSymbol: clean,
     root: chromaticRoot,
     type: formulaKey,
@@ -161,23 +188,33 @@ export function parseChordSymbol(symbol: string): ParsedChord {
   };
 }
 
-const SECTION_KEYWORDS = /^(verse|chorus|bridge|intro|outro|pre-chorus|post-chorus|solo|hook|interlude|tag|refrain|ending|break|part|section|structure|drop|instrumental|coda|prechorus|postchorus|final-chorus|re-intro)/i;
+/**
+ * Parses a chord symbol and explicitly surfaces invalid state (`isValid: false`)
+ * without silently substituting a fake chord like C Major.
+ */
+export function parseChordSymbol(symbol: string): ParsedChord {
+  const parsed = tryParseChordSymbol(symbol);
+  if (parsed) return parsed;
+
+  const clean = (symbol || '').trim().replace(/[\[\]]/g, '');
+  return {
+    isValid: false,
+    error: clean ? `Akor "${clean}" tidak dikenali` : 'Simbol akor kosong',
+    rawSymbol: clean || '?',
+    root: '',
+    type: '',
+    intervals: [],
+    notes: [],
+    displayName: 'Akor Tidak Valid',
+    feeling: '',
+    formulaNames: '-',
+  };
+}
 
 /**
  * Checks whether a given string inside [brackets] is a genuine musical chord symbol
  * and NOT a song section heading (e.g. [Chorus], [Bridge], [Verse 1]).
  */
 export function isValidChordSymbol(symbol: string): boolean {
-  if (!symbol) return false;
-  const clean = symbol.trim().replace(/[\[\]]/g, '');
-  if (!clean) return false;
-
-  // 1. Blacklist section headings
-  if (SECTION_KEYWORDS.test(clean)) return false;
-
-  // 2. Strict chord pattern matching
-  const chordPattern = /^[A-G][b#]?(?:m|maj|min|dim|aug|sus[24]?|add[0-9]*|mmaj7|maj7|m7|min7|m9|maj9|dom[0-9]*|7sus4?|dim7|m7b5|halfdim|aug7|5|6|7|9|11|13|\+|\-)*(\/[A-G][b#]?)?$/i;
-
-  return chordPattern.test(clean);
+  return tryParseChordSymbol(symbol) !== null;
 }
-

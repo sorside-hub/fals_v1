@@ -6,6 +6,10 @@ export const ENHARMONIC_EQUIVALENTS: Record<string, string> = {
   'Gb': 'F#',
   'Ab': 'G#',
   'Bb': 'A#',
+  'Cb': 'B',
+  'Fb': 'E',
+  'E#': 'F',
+  'B#': 'C',
 };
 
 export const CIRCLE_OF_FIFTHS = [

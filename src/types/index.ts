@@ -17,14 +17,6 @@ export interface ChordFormula {
   example: string;
 }
 
-export interface ScaleFormula {
-  name: string;
-  symbol: string;
-  intervals: number[];
-  mood: string;
-  usage: string;
-}
-
 export interface GuitarFingering {
   frets: (number | 'x')[]; // 6 strings from low E (6) to high E (1), e.g. ['x', 3, 2, 0, 1, 0] for C
   fingers?: string; // e.g. "x-3-2-0-1-0"

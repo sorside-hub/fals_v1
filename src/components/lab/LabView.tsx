@@ -8,6 +8,7 @@ import { GuitarFretboardDiagram } from './GuitarFretboardDiagram';
 import { LabDrawerSidebar, LabFeature } from './LabDrawerSidebar';
 import { ScaleView } from './ScaleView';
 import { CustomDrumBuilderView } from './CustomDrumBuilderView';
+import { getLabSessionState, updateLabSessionState } from '../../utils/labSessionState';
 
 // Categories of Chord Extensions / Qualities
 interface ChordTypeCategory {
@@ -70,14 +71,45 @@ const CHORD_TYPE_CATEGORIES: ChordTypeCategory[] = [
 ];
 
 export const LabView: React.FC = () => {
+  const initialSession = getLabSessionState();
+
   // Navigation & Drawer state
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-  const [activeFeature, setActiveFeature] = useState<LabFeature>('chords');
+  const [activeFeature, setActiveFeature] = useState<LabFeature>(initialSession.activeFeature);
 
-  // Chord Formula state
-  const [rootNote, setRootNote] = useState<string>('C');
-  const [chordType, setChordType] = useState<string>(''); // '' = Major, 'm' = Minor, etc.
-  const [bassNote, setBassNote] = useState<string>('');   // optional slash bass (e.g. 'G')
+  // Chord Formula state (persisted for current app session, resets to C Major on cold start)
+  const [rootNote, setRootNote] = useState<string>(initialSession.chordRootNote);
+  const [chordType, setChordType] = useState<string>(initialSession.chordType);
+  const [bassNote, setBassNote] = useState<string>(initialSession.chordBassNote);
+  const [chordShapeIndex, setChordShapeIndex] = useState<number>(initialSession.chordShapeIndex);
+
+  const handleSelectFeature = (feat: LabFeature) => {
+    setActiveFeature(feat);
+    updateLabSessionState({ activeFeature: feat });
+  };
+
+  const handleRootChange = (note: string) => {
+    setRootNote(note);
+    setChordShapeIndex(0);
+    updateLabSessionState({ chordRootNote: note, chordShapeIndex: 0 });
+  };
+
+  const handleChordTypeChange = (type: string) => {
+    setChordType(type);
+    setChordShapeIndex(0);
+    updateLabSessionState({ chordType: type, chordShapeIndex: 0 });
+  };
+
+  const handleBassChange = (bass: string) => {
+    setBassNote(bass);
+    setChordShapeIndex(0);
+    updateLabSessionState({ chordBassNote: bass, chordShapeIndex: 0 });
+  };
+
+  const handleShapeIndexChange = (idx: number) => {
+    setChordShapeIndex(idx);
+    updateLabSessionState({ chordShapeIndex: idx });
+  };
 
   // Pickers modal state
   const [isRootPickerOpen, setIsRootPickerOpen] = useState(false);
@@ -118,7 +150,7 @@ export const LabView: React.FC = () => {
           onClose={() => setIsSidebarOpen(false)}
           activeFeature={activeFeature}
           onSelectFeature={(feat) => {
-            setActiveFeature(feat);
+            handleSelectFeature(feat);
             setIsSidebarOpen(false);
           }}
         />
@@ -153,7 +185,7 @@ export const LabView: React.FC = () => {
           onClose={() => setIsSidebarOpen(false)}
           activeFeature={activeFeature}
           onSelectFeature={(feat) => {
-            setActiveFeature(feat);
+            handleSelectFeature(feat);
             setIsSidebarOpen(false);
           }}
         />
@@ -244,7 +276,7 @@ export const LabView: React.FC = () => {
                     <button
                       key={t.symbol}
                       type="button"
-                      onClick={() => setChordType(t.symbol)}
+                      onClick={() => handleChordTypeChange(t.symbol)}
                       className={`px-2.5 py-1 rounded-lg text-xs font-mono transition-all cursor-pointer shadow-2xs active:scale-95 ${
                         isSelected
                           ? 'bg-[#1C1917] text-[#FAF9F5] font-black ring-1 ring-[#1C1917]'
@@ -269,6 +301,8 @@ export const LabView: React.FC = () => {
         notes={parsedChord.notes}
         shapes={guitarShapes}
         onPlayFullChord={handlePlayChord}
+        initialShapeIndex={chordShapeIndex}
+        onShapeIndexChange={handleShapeIndexChange}
       />
 
       {/* Radial Root Note Picker Modal */}
@@ -276,7 +310,7 @@ export const LabView: React.FC = () => {
         isOpen={isRootPickerOpen}
         onClose={() => setIsRootPickerOpen(false)}
         selectedNote={rootNote}
-        onSelectNote={(note) => setRootNote(note)}
+        onSelectNote={handleRootChange}
         title="Pilih Nada Dasar (Root)"
       />
 
@@ -285,7 +319,7 @@ export const LabView: React.FC = () => {
         isOpen={isBassPickerOpen}
         onClose={() => setIsBassPickerOpen(false)}
         selectedNote={bassNote}
-        onSelectNote={(note) => setBassNote(note)}
+        onSelectNote={handleBassChange}
         title="Pilih Nada Bass (Slash)"
         allowEmpty={true}
         emptyLabel="Reset (Gunakan Nada Dasar Asli)"
@@ -296,7 +330,7 @@ export const LabView: React.FC = () => {
         isOpen={isSidebarOpen}
         onClose={() => setIsSidebarOpen(false)}
         activeFeature={activeFeature}
-        onSelectFeature={(feat) => setActiveFeature(feat)}
+        onSelectFeature={handleSelectFeature}
       />
     </div>
   );

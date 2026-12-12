@@ -3,5 +3,5 @@
 
 export * from '../data/constants';
 export * from '../data/chordFormulas';
-export * from '../data/scales';
+export * from '../data/scaleData';
 export * from './musicCalculations';

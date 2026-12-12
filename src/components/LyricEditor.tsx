@@ -5,6 +5,7 @@ import StarterKit from '@tiptap/starter-kit';
 import { countSyllablesInLine } from '../utils/syllableCounter';
 import { CHROMATIC_NOTES } from '../utils/musicTheory';
 import { calculateSemitoneShift, transposeHtmlContent } from '../utils/chordTransposer';
+import { isValidChordSymbol } from '../utils/chordParser';
 import { SongDraft, BarItem, SongStatus, ProjectType } from '../types';
 import { LyricWritingToolbar } from './lyrics/LyricWritingToolbar';
 import { ChordBadgeNode } from './lyrics/ChordBadgeExtension';
@@ -48,8 +49,6 @@ interface LyricEditorProps {
   onClearInsertedBar?: () => void;
   onBack?: () => void;
 }
-
-import { parseChordSymbol, isValidChordSymbol } from '../utils/chordParser';
 
 // Helper to convert bracketed chords in plain strings into chord badge spans
 function formatChordsForEditor(rawContent: string): string {

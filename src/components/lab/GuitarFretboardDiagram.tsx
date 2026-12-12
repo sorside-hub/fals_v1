@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { ChordShapeVoicing } from '../../utils/guitarChordVoicings';
 import { GUITAR_STRINGS } from '../../data/constants';
 import { getGuitarFretNote } from '../../utils/musicTheory';
@@ -13,6 +13,8 @@ interface GuitarFretboardDiagramProps {
   shapes: ChordShapeVoicing[];
   onPlayFullChord?: () => void;
   onClose?: () => void;
+  initialShapeIndex?: number;
+  onShapeIndexChange?: (index: number) => void;
 }
 
 export const GuitarFretboardDiagram: React.FC<GuitarFretboardDiagramProps> = ({
@@ -23,13 +25,44 @@ export const GuitarFretboardDiagram: React.FC<GuitarFretboardDiagramProps> = ({
   shapes,
   onPlayFullChord,
   onClose,
+  initialShapeIndex = 0,
+  onShapeIndexChange,
 }) => {
-  const [selectedShapeIndex, setSelectedShapeIndex] = useState(0);
+  const [selectedShapeIndex, setSelectedShapeIndex] = useState(initialShapeIndex);
   const [activeString, setActiveString] = useState<number | null>(null);
+  const timeoutsRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const prevChordNameRef = useRef<string>(chordName);
 
-  const currentShape: ChordShapeVoicing | undefined = shapes[selectedShapeIndex] || shapes[0];
+  const clearPlayTimeouts = () => {
+    timeoutsRef.current.forEach((t) => clearTimeout(t));
+    timeoutsRef.current = [];
+    setActiveString(null);
+  };
 
-  const handlePlayString = (stringNum: number, fret: number | 'x') => {
+  useEffect(() => {
+    clearPlayTimeouts();
+    if (prevChordNameRef.current !== chordName) {
+      prevChordNameRef.current = chordName;
+      setSelectedShapeIndex(0);
+      onShapeIndexChange?.(0);
+    }
+  }, [chordName]);
+
+  useEffect(() => {
+    return () => {
+      clearPlayTimeouts();
+    };
+  }, []);
+
+  const safeShapeIndex = shapes.length > 0 ? Math.min(selectedShapeIndex, shapes.length - 1) : 0;
+  const currentShape: ChordShapeVoicing | undefined = shapes[safeShapeIndex];
+
+  const updateShapeIndex = (newIndex: number) => {
+    setSelectedShapeIndex(newIndex);
+    onShapeIndexChange?.(newIndex);
+  };
+
+  const triggerSingleNote = (stringNum: number, fret: number | 'x') => {
     if (fret === 'x') return;
     const gString = GUITAR_STRINGS.find((s) => s.stringNumber === stringNum);
     if (!gString) return;
@@ -38,12 +71,19 @@ export const GuitarFretboardDiagram: React.FC<GuitarFretboardDiagramProps> = ({
     const { note, octaveDiff } = getGuitarFretNote(gString.openNote, fret);
     sound.playGuitarNote(note, gString.openOctave + octaveDiff);
 
-    setTimeout(() => {
-      setActiveString(null);
+    const t = setTimeout(() => {
+      setActiveString((prev) => (prev === stringNum ? null : prev));
     }, 250);
+    timeoutsRef.current.push(t);
+  };
+
+  const handlePlayString = (stringNum: number, fret: number | 'x') => {
+    clearPlayTimeouts();
+    triggerSingleNote(stringNum, fret);
   };
 
   const handlePlayStrum = () => {
+    clearPlayTimeouts();
     if (!currentShape) {
       if (onPlayFullChord) onPlayFullChord();
       return;
@@ -54,26 +94,51 @@ export const GuitarFretboardDiagram: React.FC<GuitarFretboardDiagramProps> = ({
       return;
     }
     playable.forEach((pos, idx) => {
-      setTimeout(() => {
-        handlePlayString(pos.stringNum, pos.fret);
+      const t = setTimeout(() => {
+        triggerSingleNote(pos.stringNum, pos.fret);
       }, idx * 35);
+      timeoutsRef.current.push(t);
     });
   };
 
   const handlePlayArpeggio = () => {
+    clearPlayTimeouts();
     if (!currentShape) return;
     const playable = currentShape.positions.filter((p) => p.fret !== 'x');
     playable.forEach((pos, idx) => {
-      setTimeout(() => {
-        handlePlayString(pos.stringNum, pos.fret);
+      const t = setTimeout(() => {
+        triggerSingleNote(pos.stringNum, pos.fret);
       }, idx * 180);
+      timeoutsRef.current.push(t);
     });
   };
 
   if (!currentShape) {
     return (
-      <div className="p-6 bg-[#FFFFFF] border border-[#E5E4DE] rounded-2xl text-center text-[#78716C] text-xs font-mono">
-        Bentuk diagram belum tersedia untuk akor ini.
+      <div className="w-full bg-[#FFFFFF] border border-[#E5E4DE] rounded-2xl p-5 shadow-2xs space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="px-2.5 py-1 bg-[#1C1917] text-[#FAF9F5] rounded-xl font-mono font-black text-sm shadow-xs shrink-0">
+              {chordName}
+            </span>
+            <div className="text-xs sm:text-sm font-bold text-[#1C1917] truncate">
+              {displayName}
+            </div>
+          </div>
+          {onClose && (
+            <button
+              type="button"
+              onClick={onClose}
+              className="w-8 h-8 rounded-xl bg-[#FAF9F5] hover:bg-[#F5F4EE] active:scale-95 border border-[#E5E4DE] text-[#1C1917] flex items-center justify-center transition cursor-pointer shadow-2xs shrink-0"
+              title="Tutup (Esc)"
+            >
+              <X className="w-4 h-4 text-[#78716C]" />
+            </button>
+          )}
+        </div>
+        <div className="py-4 text-center text-[#78716C] text-xs font-mono border-t border-[#F0EFEA]">
+          Bentuk diagram gitar untuk {chordName} belum tersedia.
+        </div>
       </div>
     );
   }
@@ -118,7 +183,7 @@ export const GuitarFretboardDiagram: React.FC<GuitarFretboardDiagramProps> = ({
                 {displayName}
               </div>
               <div className="text-[10.5px] font-mono text-[#78716C] truncate">
-                {currentShape.name || `Bentuk ${selectedShapeIndex + 1}`}
+                {currentShape.name || `Bentuk ${safeShapeIndex + 1}`}
               </div>
             </div>
           </div>
@@ -152,7 +217,7 @@ export const GuitarFretboardDiagram: React.FC<GuitarFretboardDiagramProps> = ({
       {/* Voicing Counter Indicator */}
       <div className="flex items-center justify-center -mb-1">
         <span className="px-2.5 py-0.5 rounded-md bg-[#FAF9F5] border border-[#E5E4DE] text-[11px] font-mono font-bold text-[#1C1917] shadow-2xs">
-          {selectedShapeIndex + 1}/{shapes.length}
+          {safeShapeIndex + 1}/{shapes.length}
         </span>
       </div>
 
@@ -162,7 +227,11 @@ export const GuitarFretboardDiagram: React.FC<GuitarFretboardDiagramProps> = ({
         <button
           type="button"
           disabled={shapes.length <= 1}
-          onClick={() => setSelectedShapeIndex((prev) => (prev > 0 ? prev - 1 : shapes.length - 1))}
+          onClick={() => {
+            clearPlayTimeouts();
+            const nextIdx = safeShapeIndex > 0 ? safeShapeIndex - 1 : shapes.length - 1;
+            updateShapeIndex(nextIdx);
+          }}
           className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-[#FAF9F5] hover:bg-[#F5F4EE] active:scale-95 disabled:opacity-25 disabled:pointer-events-none border border-[#E5E4DE] flex items-center justify-center text-[#1C1917] cursor-pointer shadow-2xs shrink-0 transition"
           title="Bentuk Sebelumnya"
         >
@@ -373,7 +442,11 @@ export const GuitarFretboardDiagram: React.FC<GuitarFretboardDiagramProps> = ({
         <button
           type="button"
           disabled={shapes.length <= 1}
-          onClick={() => setSelectedShapeIndex((prev) => (prev < shapes.length - 1 ? prev + 1 : 0))}
+          onClick={() => {
+            clearPlayTimeouts();
+            const nextIdx = safeShapeIndex < shapes.length - 1 ? safeShapeIndex + 1 : 0;
+            updateShapeIndex(nextIdx);
+          }}
           className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-[#FAF9F5] hover:bg-[#F5F4EE] active:scale-95 disabled:opacity-25 disabled:pointer-events-none border border-[#E5E4DE] flex items-center justify-center text-[#1C1917] cursor-pointer shadow-2xs shrink-0 transition"
           title="Bentuk Berikutnya"
         >

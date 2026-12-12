@@ -1,3 +1,7 @@
+import { CHROMATIC_NOTES } from '../data/constants';
+import { tryParseChordSymbol } from './chordParser';
+import { normalizeNoteName } from './musicCalculations';
+
 // Music Theory: Family Chord & Harmonic Palette Generator with Advanced Scale Types (Major, Minor, Modes, Blues)
 export interface FamilyChordItem {
   degree: string;     // e.g. "I", "ii", "iii", "i", "ii°", etc.
@@ -57,8 +61,8 @@ const HARMONIC_MINOR_FAMILY_PRESETS: Record<string, { chords: [string, string, s
   'Bm':  { chords: ['Bm', 'C#dim', 'D+', 'Em', 'F#', 'G', 'A#dim'], roots: ['B', 'C#', 'D', 'E', 'F#', 'G', 'A#'] },
   'F#m': { chords: ['F#m', 'G#dim', 'A+', 'Bm', 'C#', 'D', 'E#dim'], roots: ['F#', 'G#', 'A', 'B', 'C#', 'D', 'E#'] },
   'C#m': { chords: ['C#m', 'D#dim', 'E+', 'F#m', 'G#', 'A', 'B#dim'], roots: ['C#', 'D#', 'E', 'F#', 'G#', 'A', 'B#'] },
-  'G#m': { chords: ['G#m', 'A#dim', 'B+', 'C#m', 'D#', 'E', 'F##dim'], roots: ['G#', 'A#', 'B', 'C#', 'D#', 'E', 'F##'] },
-  'D#m': { chords: ['D#m', 'E#dim', 'F#+', 'G#m', 'A#', 'B', 'C##dim'], roots: ['D#', 'E#', 'F#', 'G#', 'A#', 'B', 'C##'] },
+  'G#m': { chords: ['G#m', 'A#dim', 'B+', 'C#m', 'D#', 'E', 'Gdim'], roots: ['G#', 'A#', 'B', 'C#', 'D#', 'E', 'G'] },
+  'D#m': { chords: ['D#m', 'E#dim', 'F#+', 'G#m', 'A#', 'B', 'Ddim'], roots: ['D#', 'E#', 'F#', 'G#', 'A#', 'B', 'D'] },
   'Ebm': { chords: ['Ebm', 'Fdim', 'Gb+', 'Abm', 'Bb', 'B', 'Ddim'], roots: ['Eb', 'F', 'Gb', 'Ab', 'Bb', 'B', 'D'] },
   'Bbm': { chords: ['Bbm', 'Cdim', 'Db+', 'Ebm', 'F', 'Gb', 'Adim'], roots: ['Bb', 'C', 'Db', 'Eb', 'F', 'Gb', 'A'] },
   'Fm':  { chords: ['Fm', 'Gdim', 'Ab+', 'Bbm', 'C', 'Db', 'Edim'], roots: ['F', 'G', 'Ab', 'Bb', 'C', 'Db', 'E'] },
@@ -81,8 +85,8 @@ const MELODIC_MINOR_FAMILY_PRESETS: Record<string, { chords: [string, string, st
   'Ebm': { chords: ['Ebm', 'Fm', 'Gb+', 'Ab', 'Bb', 'Cdim', 'Ddim'], roots: ['Eb', 'F', 'Gb', 'Ab', 'Bb', 'C', 'D'] },
   'Abm': { chords: ['Abm', 'Bbm', 'Cb+', 'Db', 'Eb', 'Fdim', 'Gdim'], roots: ['Ab', 'Bb', 'Cb', 'Db', 'Eb', 'F', 'G'] },
   'C#m': { chords: ['C#m', 'D#m', 'E+', 'F#', 'G#', 'A#dim', 'B#dim'], roots: ['C#', 'D#', 'E', 'F#', 'G#', 'A#', 'B#'] },
-  'G#m': { chords: ['G#m', 'A#m', 'B+', 'C#', 'D#', 'E#dim', 'F##dim'], roots: ['G#', 'A#', 'B', 'C#', 'D#', 'E#', 'F##'] },
-  'D#m': { chords: ['D#m', 'E#m', 'F#+', 'G#', 'A#', 'B#dim', 'C##dim'], roots: ['D#', 'E#', 'F#', 'G#', 'A#', 'B#', 'C##'] },
+  'G#m': { chords: ['G#m', 'A#m', 'B+', 'C#', 'D#', 'E#dim', 'Gdim'], roots: ['G#', 'A#', 'B', 'C#', 'D#', 'E#', 'G'] },
+  'D#m': { chords: ['D#m', 'E#m', 'F#+', 'G#', 'A#', 'B#dim', 'Ddim'], roots: ['D#', 'E#', 'F#', 'G#', 'A#', 'B#', 'D'] },
 };
 
 const DORIAN_CHORDS: Record<string, { chords: [string, string, string, string, string, string, string], roots: [string, string, string, string, string, string, string] }> = {
@@ -134,14 +138,8 @@ const BLUES_FAMILY_PRESETS: Record<string, { chords: [string, string, string, st
 };
 
 function getChordIntervals(chordName: string): number[] {
-  const clean = chordName.toLowerCase();
-  if (clean.includes('dim')) return [0, 3, 6];
-  if (clean.includes('aug') || clean.includes('+')) return [0, 4, 8];
-  if (clean.includes('maj7')) return [0, 4, 7, 11];
-  if (clean.includes('m7') || clean.includes('min7')) return [0, 3, 7, 10];
-  if (clean.includes('7')) return [0, 4, 7, 10];
-  if (clean.includes('m') && !clean.includes('maj')) return [0, 3, 7];
-  return [0, 4, 7];
+  const parsed = tryParseChordSymbol(chordName);
+  return parsed ? parsed.intervals : [];
 }
 
 export function getFamilyChordGroups(keyInput: string = 'C'): FamilyChordGroup {
@@ -219,7 +217,7 @@ export function getFamilyChordGroups(keyInput: string = 'C'): FamilyChordGroup {
       { degree: 'I', name: `${baseRoot}sus4`, rootNote: baseRoot, role: 'Mixolydian Sus4', intervals: [0, 5, 7] },
     ];
     borrowedChords = [
-      { degree: 'iv', name: `${preset.roots[1]}m`, rootNote: preset.roots[1], role: 'Pinjaman Minor (iv)', intervals: [0, 3, 7] },
+      { degree: 'iv', name: `${preset.roots[3]}m`, rootNote: preset.roots[3], role: 'Pinjaman Minor (iv)', intervals: [0, 3, 7] },
     ];
   } else if (scaleType === 'lydian') {
     const preset = LYDIAN_FAMILY_PRESETS[baseRoot as keyof typeof LYDIAN_FAMILY_PRESETS] || LYDIAN_FAMILY_PRESETS['C'];
@@ -232,12 +230,15 @@ export function getFamilyChordGroups(keyInput: string = 'C'): FamilyChordGroup {
       role: roles[i],
       intervals: getChordIntervals(chordName),
     }));
+    const normBase = normalizeNoteName(baseRoot) || 'C';
+    const baseIdx = CHROMATIC_NOTES.indexOf(normBase);
+    const naturalFourth = CHROMATIC_NOTES[(baseIdx + 5) % 12];
     extensions = [
       { degree: 'I', name: `${baseRoot}maj7`, rootNote: baseRoot, role: 'Lydian Major 7', intervals: [0, 4, 7, 11] },
-      { degree: 'I', name: `${baseRoot}#11`, rootNote: baseRoot, role: 'Lydian #11', intervals: [0, 4, 7, 11, 18] },
+      { degree: 'I', name: `${baseRoot}maj9`, rootNote: baseRoot, role: 'Lydian Maj9', intervals: [0, 4, 7, 11, 14] },
     ];
     borrowedChords = [
-      { degree: 'IV', name: `F`, rootNote: 'F', role: 'Subdominan Natural', intervals: [0, 4, 7] },
+      { degree: 'IV', name: naturalFourth, rootNote: naturalFourth, role: 'Subdominan Natural (IV)', intervals: [0, 4, 7] },
     ];
   } else if (scaleType === 'blues') {
     const preset = BLUES_FAMILY_PRESETS[baseRoot as keyof typeof BLUES_FAMILY_PRESETS] || BLUES_FAMILY_PRESETS['C'];
@@ -350,9 +351,13 @@ export function getFamilyChordGroups(keyInput: string = 'C'): FamilyChordGroup {
       { degree: 'vi', name: `${preset.roots[5]}m7`, rootNote: preset.roots[5], role: 'Relatif vi7', intervals: [0, 3, 7, 10] },
     ];
 
+    const normRoot = normalizeNoteName(pureKey) || 'C';
+    const rootIdx = CHROMATIC_NOTES.indexOf(normRoot);
+    const flatSevenRoot = CHROMATIC_NOTES[(rootIdx + 10) % 12];
+
     borrowedChords = [
       { degree: 'iv', name: `${preset.roots[3]}m`, rootNote: preset.roots[3], role: 'Pinjaman Minor Pararel (iv)', intervals: [0, 3, 7] },
-      { degree: 'bVII', name: `${preset.roots[6]}`, rootNote: preset.roots[6], role: 'Pinjaman Mixolydian (bVII)', intervals: [0, 4, 7, 10] },
+      { degree: 'bVII', name: flatSevenRoot, rootNote: flatSevenRoot, role: 'Pinjaman Mixolydian (bVII)', intervals: [0, 4, 7] },
     ];
   }
 

@@ -5,9 +5,11 @@ import {
   getScaleFretboardPositions,
   getScalePatternCount,
   getScalePatternPositions,
+  getScaleTriadInfo,
 } from '../../utils/scaleCalculations';
-import { Play, Square, Repeat, Maximize2, Layers, X, ChevronLeft, ChevronRight, SlidersHorizontal, RotateCw } from 'lucide-react';
+import { Play, Square, Repeat, Maximize2, X, ChevronLeft, ChevronRight, SlidersHorizontal, RotateCw } from 'lucide-react';
 import { sound } from '../../utils/audioEngine';
+import { getLabSessionState, updateLabSessionState } from '../../utils/labSessionState';
 
 interface ScaleFretboardDiagramProps {
   rootNote: string;
@@ -15,31 +17,46 @@ interface ScaleFretboardDiagramProps {
   scaleNotes: string[];
 }
 
+const FULL_NECK_MAX_FRET = 17;
+const FULL_NECK_TOP_Y = 34;
+const FULL_NECK_FRET_HEIGHT = 41;
+
 export const ScaleFretboardDiagram: React.FC<ScaleFretboardDiagramProps> = ({
   rootNote,
   selectedScale,
   scaleNotes,
 }) => {
-  // Mode: 'box' (Vertical Pola) vs 'full' (Horizontal Full Neck Fullscreen Modal)
-  const [viewMode, setViewMode] = useState<'box' | 'full'>('box');
+  const initialSession = getLabSessionState();
   const [isFullscreenOpen, setIsFullscreenOpen] = useState(false);
 
   // Display label mode: 'note' (C, D, E) vs 'degree' (R, b3, 5)
-  const [displayLabelMode, setDisplayLabelMode] = useState<'note' | 'degree'>('note');
-  // Selected Pattern index (0 to 6 for 7-note 3NPS, 0 to 4 for 2NPS pentatonic)
-  const [selectedPosition, setSelectedPosition] = useState<number>(0);
+  const [displayLabelMode, setDisplayLabelMode] = useState<'note' | 'degree'>(
+    initialSession.scaleDisplayLabelMode
+  );
+  // Highlight Triad / Chord Tones (1 - 3 - 5) toggle
+  const [highlightTriad, setHighlightTriad] = useState<boolean>(
+    initialSession.scaleHighlightTriad
+  );
+  // Selected Pattern index (0 to 6 for 7-note 3NPS, 0 to 4 for 2NPS pentatonic/blues)
+  const [selectedPosition, setSelectedPosition] = useState<number>(initialSession.scalePatternIndex);
   const [activeNoteKey, setActiveNoteKey] = useState<string | null>(null);
   const [activePlayingPatternIndex, setActivePlayingPatternIndex] = useState<number | null>(null);
 
   // Playback Sequencer Engine state
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
-  const [bpm, setBpm] = useState<number>(90);
-  const [isLoop, setIsLoop] = useState<boolean>(true);
-  const [playDirection, setPlayDirection] = useState<'up-down' | 'up' | 'down'>('up-down');
+  const [bpm, setBpm] = useState<number>(initialSession.scaleBpm);
+  const [isLoop, setIsLoop] = useState<boolean>(initialSession.scaleIsLoop);
+  const [playDirection, setPlayDirection] = useState<'up-down' | 'up' | 'down'>(
+    initialSession.scalePlayDirection
+  );
 
   // Full Neck practice mode: 'snake' (Sambung Pola 1->2->3...) | 'sequential' (Tiap Pola Naik-Turun) | 'single' (Fokus Satu Pola)
-  const [fullNeckMode, setFullNeckMode] = useState<'snake' | 'sequential' | 'single'>('snake');
-  const [fullNeckStartPoint, setFullNeckStartPoint] = useState<'pattern1' | 'nut'>('nut');
+  const [fullNeckMode, setFullNeckMode] = useState<'snake' | 'sequential' | 'single'>(
+    initialSession.scaleFullNeckMode
+  );
+  const [fullNeckStartPoint, setFullNeckStartPoint] = useState<'pattern1' | 'nut'>(
+    initialSession.scaleFullNeckStartPoint
+  );
   const [isFullNeckSettingsOpen, setIsFullNeckSettingsOpen] = useState<boolean>(false);
   const [isPopupRotated, setIsPopupRotated] = useState<boolean>(true);
 
@@ -50,29 +67,60 @@ export const ScaleFretboardDiagram: React.FC<ScaleFretboardDiagramProps> = ({
   const playDirectionRef = useRef<'up-down' | 'up' | 'down'>(playDirection);
   const fullNeckModeRef = useRef<'snake' | 'sequential' | 'single'>(fullNeckMode);
   const fullNeckStartPointRef = useRef<'pattern1' | 'nut'>(fullNeckStartPoint);
-  const timerRef = useRef<NodeJS.Timeout | null>(null);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const highlightTimersRef = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
+  const prevScaleIdRef = useRef<string>(selectedScale.id);
 
   useEffect(() => {
     fullNeckModeRef.current = fullNeckMode;
+    updateLabSessionState({ scaleFullNeckMode: fullNeckMode });
   }, [fullNeckMode]);
 
   useEffect(() => {
     fullNeckStartPointRef.current = fullNeckStartPoint;
+    updateLabSessionState({ scaleFullNeckStartPoint: fullNeckStartPoint });
   }, [fullNeckStartPoint]);
 
   useEffect(() => {
     bpmRef.current = bpm;
+    updateLabSessionState({ scaleBpm: bpm });
   }, [bpm]);
 
   useEffect(() => {
     isLoopRef.current = isLoop;
+    updateLabSessionState({ scaleIsLoop: isLoop });
   }, [isLoop]);
 
   useEffect(() => {
     playDirectionRef.current = playDirection;
+    updateLabSessionState({ scalePlayDirection: playDirection });
   }, [playDirection]);
 
-  // Pattern count: 7 for 7-note diatonic/modes (3NPS), 5 for pentatonic (2NPS)
+  useEffect(() => {
+    updateLabSessionState({ scaleDisplayLabelMode: displayLabelMode });
+  }, [displayLabelMode]);
+
+  useEffect(() => {
+    updateLabSessionState({ scalePatternIndex: selectedPosition });
+  }, [selectedPosition]);
+
+  useEffect(() => {
+    updateLabSessionState({ scaleHighlightTriad: highlightTriad });
+  }, [highlightTriad]);
+
+  // Reset pattern to Pola 1 only when the user switches scale type while mounted
+  useEffect(() => {
+    if (prevScaleIdRef.current !== selectedScale.id) {
+      prevScaleIdRef.current = selectedScale.id;
+      setSelectedPosition(0);
+    }
+  }, [selectedScale.id]);
+
+  // Enharmonically aligned root name (e.g., Bb for F Major / Bb Major, F# for F# Minor)
+  const displayRoot = scaleNotes[0] || rootNote;
+  const triadInfo = getScaleTriadInfo(selectedScale.intervals);
+
+  // Pattern count: 7 for 7-note diatonic/modes (3NPS), 5 for pentatonic/blues (2NPS)
   const patternCount = getScalePatternCount(selectedScale.intervals);
   const activePatternIndex = selectedPosition % patternCount;
 
@@ -91,13 +139,13 @@ export const ScaleFretboardDiagram: React.FC<ScaleFretboardDiagramProps> = ({
   const boxMinFret = calculatedMinFret <= 0 ? 1 : calculatedMinFret;
   const boxMaxFret = Math.max(boxMinFret + 3, calculatedMaxFret);
 
-  // Get active note positions for Full Neck View (0-15 frets)
+  // Get active note positions for Full Neck View (0-17 frets so high 3NPS patterns are never clipped)
   const fullPositions: ScaleNotePosition[] = getScaleFretboardPositions(
     rootNote,
     selectedScale.intervals,
     selectedScale.characteristicSemitones || [],
     0,
-    15
+    FULL_NECK_MAX_FRET
   );
 
   // Active pattern to highlight on Full Neck: currently playing pattern or active selected pattern
@@ -115,14 +163,20 @@ export const ScaleFretboardDiagram: React.FC<ScaleFretboardDiagramProps> = ({
     highlightPatternIdx
   );
 
-  const focusBoxTop = highlightMinFret <= 0 ? 4 : 34 + (highlightMinFret - 1) * 46 + 4;
-  const focusBoxBottom = 34 + Math.min(15, highlightMaxFret) * 46 - 4;
-  const focusBoxHeight = Math.max(46, focusBoxBottom - focusBoxTop);
+  const focusBoxTop =
+    highlightMinFret <= 0
+      ? 4
+      : FULL_NECK_TOP_Y + (highlightMinFret - 1) * FULL_NECK_FRET_HEIGHT + 4;
+  const focusBoxBottom =
+    FULL_NECK_TOP_Y +
+    Math.min(FULL_NECK_MAX_FRET, highlightMaxFret) * FULL_NECK_FRET_HEIGHT -
+    4;
+  const focusBoxHeight = Math.max(FULL_NECK_FRET_HEIGHT, focusBoxBottom - focusBoxTop);
 
   // Note keys belonging to the currently highlighted pattern for Full Neck dimming/ghosting
   const activePatternNoteKeys = new Set(
     highlightPatternPositions
-      .filter((p) => p.fret <= 15 && p.fret >= 0)
+      .filter((p) => p.fret <= FULL_NECK_MAX_FRET && p.fret >= 0)
       .map((p) => `${p.stringNum}-${p.fret}`)
   );
 
@@ -178,7 +232,7 @@ export const ScaleFretboardDiagram: React.FC<ScaleFretboardDiagramProps> = ({
         selectedScale.characteristicSemitones || [],
         selectedPatIdx
       );
-      const valid = positions.filter((p) => p.fret <= 15 && p.fret >= 0);
+      const valid = positions.filter((p) => p.fret <= FULL_NECK_MAX_FRET && p.fret >= 0);
       return buildSequence(valid, direction, selectedPatIdx);
     }
 
@@ -208,7 +262,7 @@ export const ScaleFretboardDiagram: React.FC<ScaleFretboardDiagramProps> = ({
           selectedScale.characteristicSemitones || [],
           p
         );
-        const valid = positions.filter((pos) => pos.fret <= 15 && pos.fret >= 0);
+        const valid = positions.filter((pos) => pos.fret <= FULL_NECK_MAX_FRET && pos.fret >= 0);
         const patSeq = buildSequence(valid, direction, p);
         fullSeq.push(...patSeq);
       }
@@ -225,7 +279,7 @@ export const ScaleFretboardDiagram: React.FC<ScaleFretboardDiagramProps> = ({
         selectedScale.characteristicSemitones || [],
         p
       );
-      const valid = positions.filter((pos) => pos.fret <= 15 && pos.fret >= 0);
+      const valid = positions.filter((pos) => pos.fret <= FULL_NECK_MAX_FRET && pos.fret >= 0);
       const ascending: SequencerNotePosition[] = [...valid]
         .sort((a, b) => {
           if (a.stringNum !== b.stringNum) {
@@ -259,12 +313,26 @@ export const ScaleFretboardDiagram: React.FC<ScaleFretboardDiagramProps> = ({
     return fullSeq;
   };
 
+  const clearHighlightTimers = () => {
+    highlightTimersRef.current.forEach((t) => clearTimeout(t));
+    highlightTimersRef.current.clear();
+  };
+
+  const scheduleHighlightClear = (noteKey: string, delayMs: number) => {
+    const t = setTimeout(() => {
+      highlightTimersRef.current.delete(t);
+      setActiveNoteKey((curr) => (curr === noteKey ? null : curr));
+    }, delayMs);
+    highlightTimersRef.current.add(t);
+  };
+
   // Stop playback cleanly
   const stopPlayback = () => {
     if (timerRef.current) {
       clearTimeout(timerRef.current);
       timerRef.current = null;
     }
+    clearHighlightTimers();
     isPlayingRef.current = false;
     setIsPlaying(false);
     setActiveNoteKey(null);
@@ -302,7 +370,8 @@ export const ScaleFretboardDiagram: React.FC<ScaleFretboardDiagramProps> = ({
       }
 
       const targetPos = currentSeq[stepIndex % currentSeq.length];
-      setActiveNoteKey(`${targetPos.stringNum}-${targetPos.fret}`);
+      const targetKey = `${targetPos.stringNum}-${targetPos.fret}`;
+      setActiveNoteKey(targetKey);
       if (targetPos.patternIndex !== undefined) {
         setActivePlayingPatternIndex(targetPos.patternIndex);
       }
@@ -311,11 +380,7 @@ export const ScaleFretboardDiagram: React.FC<ScaleFretboardDiagramProps> = ({
       const stepMs = Math.round((60 / bpmRef.current) * 1000);
       const highlightDuration = Math.min(Math.round(stepMs * 0.75), 300);
 
-      setTimeout(() => {
-        setActiveNoteKey((curr) =>
-          curr === `${targetPos.stringNum}-${targetPos.fret}` ? null : curr
-        );
-      }, highlightDuration);
+      scheduleHighlightClear(targetKey, highlightDuration);
 
       stepIndex++;
       timerRef.current = setTimeout(playStep, stepMs);
@@ -343,25 +408,23 @@ export const ScaleFretboardDiagram: React.FC<ScaleFretboardDiagramProps> = ({
   // Stop playback on unmount or when root, scale, or pattern changes
   useEffect(() => {
     stopPlayback();
-  }, [rootNote, selectedScale.name, selectedPosition]);
+  }, [rootNote, selectedScale.id, selectedPosition]);
 
   useEffect(() => {
     return () => {
       if (timerRef.current) {
         clearTimeout(timerRef.current);
       }
+      clearHighlightTimers();
     };
   }, []);
 
   // Sound handler for single note pluck
   const handlePlayNote = (pos: ScaleNotePosition) => {
-    setActiveNoteKey(`${pos.stringNum}-${pos.fret}`);
+    const noteKey = `${pos.stringNum}-${pos.fret}`;
+    setActiveNoteKey(noteKey);
     sound.playGuitarNote(pos.note, pos.octave);
-    setTimeout(() => {
-      setActiveNoteKey((curr) =>
-        curr === `${pos.stringNum}-${pos.fret}` ? null : curr
-      );
-    }, 250);
+    scheduleHighlightClear(noteKey, 250);
   };
 
   // Dimensions for Vertical Box View
@@ -375,9 +438,6 @@ export const ScaleFretboardDiagram: React.FC<ScaleFretboardDiagramProps> = ({
 
   const getStringX = (stringNum: number) => padX + (6 - stringNum) * stringSpacing;
 
-  // State for Full Neck layout orientation forced override in modal ('auto' | 'vertical' | 'horizontal')
-  const [modalOrientation, setModalOrientation] = useState<'auto' | 'vertical' | 'horizontal'>('auto');
-
   return (
     <>
       {/* NORMAL CARD CONTAINER (Standard Page Flow) */}
@@ -388,11 +448,11 @@ export const ScaleFretboardDiagram: React.FC<ScaleFretboardDiagramProps> = ({
             {/* Identity Badge + Name */}
             <div className="flex items-center justify-center gap-2.5 min-w-0">
               <span className="px-2.5 py-1 bg-[#1C1917] text-[#FAF9F5] rounded-xl font-mono font-black text-sm sm:text-base shadow-xs shrink-0">
-                {rootNote} {selectedScale.name}
+                {displayRoot} {selectedScale.name}
               </span>
             </div>
 
-            {/* Controls: View Mode & Display Label Mode (Centered) */}
+            {/* Controls: Display Label Mode, Triad Highlight & Full Neck Trigger */}
             <div className="flex items-center justify-center gap-1.5 shrink-0 flex-wrap">
               {/* Display Mode: Note Name vs Degree */}
               <div className="flex items-center bg-[#FAF9F5] border border-[#E5E4DE] p-0.5 rounded-xl shadow-2xs text-[10.5px] font-mono font-bold">
@@ -420,31 +480,35 @@ export const ScaleFretboardDiagram: React.FC<ScaleFretboardDiagramProps> = ({
                 </button>
               </div>
 
-              {/* View Mode: Box (Vertical) vs Fullscreen Full Neck Modal */}
-              <div className="flex items-center bg-[#FAF9F5] border border-[#E5E4DE] p-0.5 rounded-xl shadow-2xs text-[10.5px] font-mono font-bold">
-                <button
-                  type="button"
-                  onClick={() => setViewMode('box')}
-                  className={`px-2 py-1 rounded-lg flex items-center gap-1 transition cursor-pointer ${
-                    viewMode === 'box'
-                      ? 'bg-[#1C1917] text-[#FAF9F5]'
-                      : 'text-[#78716C] hover:text-[#1C1917]'
+              {/* Triad / Chord Tones (1 - 3 - 5) Highlight Toggle */}
+              <button
+                type="button"
+                onClick={() => setHighlightTriad((prev) => !prev)}
+                className={`px-2.5 py-1.5 rounded-xl border flex items-center gap-1.5 text-[10.5px] font-mono font-bold transition cursor-pointer shadow-2xs active:scale-95 ${
+                  highlightTriad
+                    ? 'bg-[#2563EB] border-[#2563EB] text-[#FAF9F5]'
+                    : 'bg-[#FAF9F5] hover:bg-[#EFF6FF] border-[#E5E4DE] hover:border-[#2563EB] text-[#44403C]'
+                }`}
+                title={`Sorot Nada Chord / Triad (${triadInfo.label})`}
+              >
+                <span
+                  className={`w-2 h-2 rounded-full ${
+                    highlightTriad ? 'bg-[#FAF9F5]' : 'bg-[#2563EB]'
                   }`}
-                  title="Tampilan Pola Box Vertikal"
-                >
-                  <Layers className="w-3 h-3" />
-                  <span>Box</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setIsFullscreenOpen(true)}
-                  className="px-2.5 py-1 rounded-lg flex items-center gap-1 text-[#D97706] hover:bg-[#FFFBEB] font-extrabold transition cursor-pointer"
-                  title="Buka Mode Full Neck Layar Penuh"
-                >
-                  <Maximize2 className="w-3 h-3" />
-                  <span>Full Neck</span>
-                </button>
-              </div>
+                />
+                <span>Triad</span>
+              </button>
+
+              {/* Fullscreen Full Neck Modal Trigger */}
+              <button
+                type="button"
+                onClick={() => setIsFullscreenOpen(true)}
+                className="px-2.5 py-1.5 rounded-xl bg-[#FAF9F5] hover:bg-[#FFFBEB] border border-[#E5E4DE] hover:border-[#D97706] flex items-center gap-1 text-[10.5px] font-mono text-[#D97706] font-extrabold transition cursor-pointer shadow-2xs active:scale-95"
+                title="Buka Mode Full Neck Layar Penuh (Fret 0–17)"
+              >
+                <Maximize2 className="w-3 h-3" />
+                <span>Full Neck</span>
+              </button>
             </div>
           </div>
 
@@ -581,11 +645,14 @@ export const ScaleFretboardDiagram: React.FC<ScaleFretboardDiagramProps> = ({
               const sx = getStringX(pos.stringNum);
               const isNoteSounding = activeNoteKey === `${pos.stringNum}-${pos.fret}`;
               const label = displayLabelMode === 'note' ? pos.note : pos.degree;
+              const isTriadTarget = highlightTriad && pos.isTriadTone && pos.role !== 'root';
 
               const fill = isNoteSounding
                 ? '#10B981'
                 : pos.role === 'root'
                 ? '#1C1917'
+                : isTriadTarget
+                ? '#2563EB'
                 : pos.role === 'characteristic'
                 ? '#D97706'
                 : '#FAF9F5';
@@ -594,21 +661,37 @@ export const ScaleFretboardDiagram: React.FC<ScaleFretboardDiagramProps> = ({
                 ? '#059669'
                 : pos.role === 'root'
                 ? '#1C1917'
+                : isTriadTarget
+                ? pos.role === 'characteristic'
+                  ? '#D97706'
+                  : '#1D4ED8'
                 : pos.role === 'characteristic'
                 ? '#D97706'
                 : '#A8A29E';
 
               const textColor =
-                isNoteSounding || pos.role === 'root' || pos.role === 'characteristic'
+                isNoteSounding ||
+                pos.role === 'root' ||
+                isTriadTarget ||
+                pos.role === 'characteristic'
                   ? '#FAF9F5'
                   : '#1C1917';
+
+              const circleOpacity =
+                highlightTriad &&
+                !isNoteSounding &&
+                !pos.isTriadTone &&
+                pos.role === 'normal'
+                  ? 0.42
+                  : 1;
 
               // If open string
               if (pos.fret === 0) {
                 return (
                   <g
                     key={`open-${pos.stringNum}`}
-                    className="cursor-pointer active:scale-95 transition-transform"
+                    className="cursor-pointer active:scale-95 transition-all"
+                    style={{ opacity: circleOpacity }}
                     onClick={() => handlePlayNote(pos)}
                   >
                     <circle
@@ -617,7 +700,7 @@ export const ScaleFretboardDiagram: React.FC<ScaleFretboardDiagramProps> = ({
                       r={8.5}
                       fill={fill}
                       stroke={stroke}
-                      strokeWidth={1.6}
+                      strokeWidth={isTriadTarget && pos.role === 'characteristic' ? 2.2 : 1.6}
                     />
                     <text
                       x={sx}
@@ -640,7 +723,8 @@ export const ScaleFretboardDiagram: React.FC<ScaleFretboardDiagramProps> = ({
                 return (
                   <g
                     key={`fret-${pos.stringNum}-${pos.fret}`}
-                    className="cursor-pointer active:scale-95 transition-transform"
+                    className="cursor-pointer active:scale-95 transition-all"
+                    style={{ opacity: circleOpacity }}
                     onClick={() => handlePlayNote(pos)}
                   >
                     <circle
@@ -649,7 +733,7 @@ export const ScaleFretboardDiagram: React.FC<ScaleFretboardDiagramProps> = ({
                       r={9.5}
                       fill={fill}
                       stroke={stroke}
-                      strokeWidth={1.6}
+                      strokeWidth={isTriadTarget && pos.role === 'characteristic' ? 2.2 : 1.6}
                     />
                     <text
                       x={sx}
@@ -689,12 +773,22 @@ export const ScaleFretboardDiagram: React.FC<ScaleFretboardDiagramProps> = ({
           <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4 text-[10px] font-mono text-[#78716C]">
             <div className="flex items-center gap-1.5">
               <span className="w-3 h-3 rounded-full bg-[#1C1917] border border-[#1C1917] inline-block shadow-2xs"></span>
-              <span className="font-extrabold text-[#1C1917]">Root ({rootNote})</span>
+              <span className="font-extrabold text-[#1C1917]">Root ({displayRoot})</span>
             </div>
-            {selectedScale.characteristicSemitones && (
+            {highlightTriad && (
+              <div className="flex items-center gap-1.5">
+                <span className="w-3 h-3 rounded-full bg-[#2563EB] border border-[#1D4ED8] inline-block shadow-2xs"></span>
+                <span className="font-extrabold text-[#2563EB]">
+                  Triad ({triadInfo.label})
+                </span>
+              </div>
+            )}
+            {(selectedScale.characteristicSemitones?.length ?? 0) > 0 && (
               <div className="flex items-center gap-1.5">
                 <span className="w-3 h-3 rounded-full bg-[#D97706] border border-[#D97706] inline-block shadow-2xs"></span>
-                <span className="font-extrabold text-[#D97706]">Blue Note</span>
+                <span className="font-extrabold text-[#D97706]">
+                  {selectedScale.characteristicLabel || 'Nada Khas'}
+                </span>
               </div>
             )}
             <div className="flex items-center gap-1.5">
@@ -817,21 +911,33 @@ export const ScaleFretboardDiagram: React.FC<ScaleFretboardDiagramProps> = ({
       {isFullscreenOpen && (
         <div className="fixed inset-0 z-50 bg-[#1C1917] text-[#FAF9F5] flex flex-row items-center justify-between p-1 sm:p-2 select-none overflow-hidden animate-fade-in">
           {/* 1. LEFT SIDEBAR: LEGEND & FORMULA (Rotated 90deg, Evenly Spaced & Zero Overlap) */}
-          <div className="w-10 sm:w-12 h-full flex flex-col items-center justify-evenly py-6 border-r border-[#383533] shrink-0 bg-[#24211F] text-[10px] font-mono text-[#D6D3D1]">
+          <div className="w-10 sm:w-12 h-full flex flex-col items-center justify-evenly py-4 border-r border-[#383533] shrink-0 bg-[#24211F] text-[10px] font-mono text-[#D6D3D1]">
             {/* Item 1: Root Note */}
             <div className="h-20 w-full flex items-center justify-center shrink-0">
               <div className="rotate-90 whitespace-nowrap flex items-center gap-1.5 font-bold">
                 <span className="w-2.5 h-2.5 rounded-full bg-[#FAF9F5] inline-block shadow-2xs"></span>
-                <span className="text-[#FAF9F5]">Root ({rootNote})</span>
+                <span className="text-[#FAF9F5]">Root ({displayRoot})</span>
               </div>
             </div>
 
-            {/* Item 2: Blue Note (if present) */}
-            {selectedScale.characteristicSemitones && (
-              <div className="h-20 w-full flex items-center justify-center shrink-0">
+            {/* Item 2: Triad / Chord Tones (if enabled) */}
+            {highlightTriad && (
+              <div className="h-24 w-full flex items-center justify-center shrink-0">
+                <div className="rotate-90 whitespace-nowrap flex items-center gap-1.5 font-bold">
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#2563EB] inline-block shadow-2xs"></span>
+                  <span className="text-[#60A5FA]">Triad ({triadInfo.label})</span>
+                </div>
+              </div>
+            )}
+
+            {/* Item 3: Characteristic Note (if present) */}
+            {(selectedScale.characteristicSemitones?.length ?? 0) > 0 && (
+              <div className="h-24 w-full flex items-center justify-center shrink-0">
                 <div className="rotate-90 whitespace-nowrap flex items-center gap-1.5 font-bold">
                   <span className="w-2.5 h-2.5 rounded-full bg-[#D97706] inline-block shadow-2xs"></span>
-                  <span className="text-[#D97706]">Blue Note</span>
+                  <span className="text-[#D97706]">
+                    {selectedScale.characteristicLabel || 'Nada Khas'}
+                  </span>
                 </div>
               </div>
             )}
@@ -852,14 +958,14 @@ export const ScaleFretboardDiagram: React.FC<ScaleFretboardDiagramProps> = ({
             </div>
           </div>
 
-          {/* 2. CENTER CANVAS: 0-15 FRETBOARD (Stretching vertical height, spaced nut circles, equal Fret 1 box) */}
+          {/* 2. CENTER CANVAS: 0-17 FRETBOARD (Stretching vertical height, spaced nut circles, equal Fret 1 box) */}
           <div className="flex-1 h-full min-w-0 flex items-center justify-center p-0 overflow-hidden my-auto">
             <svg
-              viewBox="0 0 320 735"
+              viewBox="0 0 320 742"
               className="w-full h-full max-h-[99vh] drop-shadow-md overflow-visible"
               preserveAspectRatio="xMidYMid meet"
             >
-              {/* Nut Line at Fret 0 Top (Placed at y=28 to y=34 so nut circles have clean breathing room above) */}
+              {/* Nut Line at Fret 0 Top */}
               <rect x="35" y="28" width="230" height="6" fill="#FAF9F5" rx="1.5" />
 
               {/* 6 Vertical Strings (String 6 on left x=35, String 1 on right x=265) */}
@@ -871,9 +977,9 @@ export const ScaleFretboardDiagram: React.FC<ScaleFretboardDiagramProps> = ({
                   <g key={`fn-v-str-${strNum}`}>
                     <line
                       x1={sx}
-                      y1="34"
+                      y1={FULL_NECK_TOP_Y}
                       x2={sx}
-                      y2="724"
+                      y2={FULL_NECK_TOP_Y + FULL_NECK_MAX_FRET * FULL_NECK_FRET_HEIGHT}
                       stroke="#A8A29E"
                       strokeWidth={strokeW}
                     />
@@ -892,12 +998,12 @@ export const ScaleFretboardDiagram: React.FC<ScaleFretboardDiagramProps> = ({
                 );
               })}
 
-              {/* 15 Horizontal Frets (Stretching height ~46px per fret) */}
-              {Array.from({ length: 15 }).map((_, fIdx) => {
+              {/* 17 Horizontal Frets */}
+              {Array.from({ length: FULL_NECK_MAX_FRET }).map((_, fIdx) => {
                 const fretNum = fIdx + 1;
-                const fy = 34 + fretNum * 46;
-                const cy = 34 + (fretNum - 0.5) * 46;
-                const isSingleMarker = [3, 5, 7, 9, 15].includes(fretNum);
+                const fy = FULL_NECK_TOP_Y + fretNum * FULL_NECK_FRET_HEIGHT;
+                const cy = FULL_NECK_TOP_Y + (fretNum - 0.5) * FULL_NECK_FRET_HEIGHT;
+                const isSingleMarker = [3, 5, 7, 9, 15, 17].includes(fretNum);
                 const isDoubleMarker = fretNum === 12;
 
                 return (
@@ -964,30 +1070,39 @@ export const ScaleFretboardDiagram: React.FC<ScaleFretboardDiagramProps> = ({
                 </g>
               )}
 
-              {/* Active Note Badges (Nut & fret note circles have equal radius r=11, Rotated 90deg) */}
+              {/* Active Note Badges (Nut & fret note circles have equal radius r=10.5, Rotated 90deg) */}
               {fullPositions.map((pos) => {
                 const sx = 35 + (6 - pos.stringNum) * 46;
-                const cy = pos.fret === 0 ? 13 : 34 + (pos.fret - 0.5) * 46;
+                const cy =
+                  pos.fret === 0
+                    ? 13
+                    : FULL_NECK_TOP_Y + (pos.fret - 0.5) * FULL_NECK_FRET_HEIGHT;
                 const posKey = `${pos.stringNum}-${pos.fret}`;
                 const isNoteSounding = activeNoteKey === posKey;
                 const label = displayLabelMode === 'note' ? pos.note : pos.degree;
+                const isTriadTarget = highlightTriad && pos.isTriadTone && pos.role !== 'root';
 
                 // Dimming/ghosting effect:
-                // ONLY when playback is active (isPlaying === true):
-                // Notes belonging to active pattern are 100% opacity (1.0).
-                // Notes outside active pattern are ghosted to 15% opacity (0.15).
-                // When NOT playing (idle mode): ALL notes are 100% opacity (1.0).
+                // When playback is active: notes outside active pattern ghost to 0.15;
+                // When Triad highlight is active: non-triad passing tones soften to draw eyes to chord tones.
                 const isNoteInActivePattern = activePatternNoteKeys.has(posKey);
-                const noteOpacity = isPlaying
-                  ? isNoteInActivePattern
-                    ? 1.0
-                    : 0.15
-                  : 1.0;
+                let noteOpacity = 1.0;
+                if (isPlaying) {
+                  if (!isNoteInActivePattern) {
+                    noteOpacity = 0.15;
+                  } else if (highlightTriad && !isNoteSounding && !pos.isTriadTone && pos.role === 'normal') {
+                    noteOpacity = 0.45;
+                  }
+                } else if (highlightTriad && !isNoteSounding && !pos.isTriadTone && pos.role === 'normal') {
+                  noteOpacity = 0.35;
+                }
 
                 const fill = isNoteSounding
                   ? '#10B981'
                   : pos.role === 'root'
                   ? '#FAF9F5'
+                  : isTriadTarget
+                  ? '#2563EB'
                   : pos.role === 'characteristic'
                   ? '#D97706'
                   : '#383533';
@@ -996,6 +1111,10 @@ export const ScaleFretboardDiagram: React.FC<ScaleFretboardDiagramProps> = ({
                   ? '#059669'
                   : pos.role === 'root'
                   ? '#FAF9F5'
+                  : isTriadTarget
+                  ? pos.role === 'characteristic'
+                    ? '#D97706'
+                    : '#3B82F6'
                   : pos.role === 'characteristic'
                   ? '#D97706'
                   : '#57534E';
@@ -1003,7 +1122,7 @@ export const ScaleFretboardDiagram: React.FC<ScaleFretboardDiagramProps> = ({
                 const textColor =
                   pos.role === 'root'
                     ? '#1C1917'
-                    : isNoteSounding || pos.role === 'characteristic'
+                    : isNoteSounding || isTriadTarget || pos.role === 'characteristic'
                     ? '#FAF9F5'
                     : '#E5E4DE';
 
@@ -1018,10 +1137,10 @@ export const ScaleFretboardDiagram: React.FC<ScaleFretboardDiagramProps> = ({
                     <circle
                       cx={sx}
                       cy={cy}
-                      r={11}
+                      r={10.5}
                       fill={fill}
                       stroke={stroke}
-                      strokeWidth="1.8"
+                      strokeWidth={isTriadTarget && pos.role === 'characteristic' ? '2.4' : '1.8'}
                     />
                     <text
                       x={sx}
@@ -1029,7 +1148,7 @@ export const ScaleFretboardDiagram: React.FC<ScaleFretboardDiagramProps> = ({
                       transform={`rotate(90 ${sx} ${cy})`}
                       textAnchor="middle"
                       dominantBaseline="central"
-                      className="text-[9.5px] font-mono font-black pointer-events-none"
+                      className="text-[9px] font-mono font-black pointer-events-none"
                       fill={textColor}
                     >
                       {label}
@@ -1058,15 +1177,15 @@ export const ScaleFretboardDiagram: React.FC<ScaleFretboardDiagramProps> = ({
               </button>
             </div>
 
-            {/* 2. Nama Skala Badge (Rotated width ~140px -> Wrapper h-32) */}
-            <div className="h-32 w-full flex items-center justify-center shrink-0">
+            {/* 2. Nama Skala Badge (Rotated width ~140px -> Wrapper h-28) */}
+            <div className="h-28 w-full flex items-center justify-center shrink-0">
               <div className="rotate-90 whitespace-nowrap px-3 py-1 bg-[#FAF9F5] text-[#1C1917] rounded-xl font-mono font-black text-[11px] sm:text-xs shadow-xs">
-                {rootNote} {selectedScale.name}
+                {displayRoot} {selectedScale.name}
               </div>
             </div>
 
-            {/* 3. Tab Rumus / Nada (Rotated width ~90px -> Wrapper h-24) */}
-            <div className="h-24 w-full flex items-center justify-center shrink-0">
+            {/* 3. Tab Rumus / Nada (Rotated width ~90px -> Wrapper h-22) */}
+            <div className="h-22 w-full flex items-center justify-center shrink-0">
               <div className="flex flex-col items-center bg-[#1C1917] border border-[#44403C] p-0.5 rounded-xl text-[10px] font-mono font-bold rotate-90">
                 <div className="flex items-center gap-0.5">
                   <button
@@ -1095,7 +1214,28 @@ export const ScaleFretboardDiagram: React.FC<ScaleFretboardDiagramProps> = ({
               </div>
             </div>
 
-            {/* 4. Tombol Dropdown Mode Latihan (Rotated width ~70px -> Wrapper h-18) */}
+            {/* 4. Tombol Sorot Triad (Rotated width ~64px -> Wrapper h-16) */}
+            <div className="h-16 w-full flex items-center justify-center shrink-0">
+              <button
+                type="button"
+                onClick={() => setHighlightTriad((prev) => !prev)}
+                className={`px-2.5 py-1 rounded-xl text-[10px] font-mono font-bold flex items-center gap-1.5 transition active:scale-95 cursor-pointer shadow-2xs rotate-90 whitespace-nowrap border ${
+                  highlightTriad
+                    ? 'bg-[#2563EB] text-[#FAF9F5] border-[#3B82F6]'
+                    : 'bg-[#383533] text-[#D6D3D1] hover:bg-[#57534E] border-[#57534E]'
+                }`}
+                title={`Sorot Nada Chord / Triad (${triadInfo.label})`}
+              >
+                <span
+                  className={`w-2 h-2 rounded-full ${
+                    highlightTriad ? 'bg-[#FAF9F5]' : 'bg-[#60A5FA]'
+                  }`}
+                />
+                <span>Triad</span>
+              </button>
+            </div>
+
+            {/* 5. Tombol Dropdown Mode Latihan (Rotated width ~70px -> Wrapper h-18) */}
             <div className="h-18 w-full flex items-center justify-center shrink-0">
               <button
                 type="button"

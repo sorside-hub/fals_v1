@@ -4,15 +4,27 @@ import { SCALE_TYPES, ScaleType } from '../../data/scaleData';
 import { getScaleNotes } from '../../utils/scaleCalculations';
 import { RadialNotePicker } from './RadialNotePicker';
 import { ScaleFretboardDiagram } from './ScaleFretboardDiagram';
+import { getLabSessionState, updateLabSessionState } from '../../utils/labSessionState';
 
 interface ScaleViewProps {
   onOpenSidebar: () => void;
 }
 
 export const ScaleView: React.FC<ScaleViewProps> = ({ onOpenSidebar }) => {
-  const [rootNote, setRootNote] = useState<string>('C');
-  const [selectedScaleId, setSelectedScaleId] = useState<string>('diatonic-major');
+  const initialSession = getLabSessionState();
+  const [rootNote, setRootNote] = useState<string>(initialSession.scaleRootNote);
+  const [selectedScaleId, setSelectedScaleId] = useState<string>(initialSession.selectedScaleId);
   const [isRootPickerOpen, setIsRootPickerOpen] = useState(false);
+
+  const handleRootChange = (note: string) => {
+    setRootNote(note);
+    updateLabSessionState({ scaleRootNote: note });
+  };
+
+  const handleScaleChange = (scaleId: string) => {
+    setSelectedScaleId(scaleId);
+    updateLabSessionState({ selectedScaleId: scaleId, scalePatternIndex: 0 });
+  };
 
   // Find active scale definition
   const activeScale = useMemo<ScaleType>(() => {
@@ -21,10 +33,12 @@ export const ScaleView: React.FC<ScaleViewProps> = ({ onOpenSidebar }) => {
     );
   }, [selectedScaleId]);
 
-  // Compute chromatic notes of active scale
+  // Compute enharmonically spelled notes of active scale
   const scaleNotes = useMemo(() => {
     return getScaleNotes(rootNote, activeScale.intervals);
   }, [rootNote, activeScale]);
+
+  const displayRoot = scaleNotes[0] || rootNote;
 
   const categories = [
     { id: 'popular', label: 'Populer (Jamming)' },
@@ -63,7 +77,7 @@ export const ScaleView: React.FC<ScaleViewProps> = ({ onOpenSidebar }) => {
             className="w-full h-11 px-3.5 bg-[#FAF9F5] hover:bg-[#F5F4EE] border-2 border-[#1C1917] rounded-xl flex items-center justify-between font-mono cursor-pointer transition shadow-2xs active:scale-[0.99]"
           >
             <div className="flex items-center gap-2">
-              <span className="text-lg font-black text-[#1C1917]">{rootNote}</span>
+              <span className="text-lg font-black text-[#1C1917]">{displayRoot}</span>
               <span className="text-xs font-mono font-semibold text-[#78716C]">
                 {activeScale.name}
               </span>
@@ -97,7 +111,7 @@ export const ScaleView: React.FC<ScaleViewProps> = ({ onOpenSidebar }) => {
                       <button
                         key={scale.id}
                         type="button"
-                        onClick={() => setSelectedScaleId(scale.id)}
+                        onClick={() => handleScaleChange(scale.id)}
                         className={`px-2.5 py-1 rounded-lg text-xs font-mono transition-all cursor-pointer shadow-2xs active:scale-95 ${
                           isSelected
                             ? 'bg-[#1C1917] text-[#FAF9F5] font-black ring-1 ring-[#1C1917]'
@@ -133,7 +147,7 @@ export const ScaleView: React.FC<ScaleViewProps> = ({ onOpenSidebar }) => {
         isOpen={isRootPickerOpen}
         onClose={() => setIsRootPickerOpen(false)}
         selectedNote={rootNote}
-        onSelectNote={(note) => setRootNote(note)}
+        onSelectNote={handleRootChange}
         title="Pilih Nada Dasar Skala (Root)"
       />
     </div>
