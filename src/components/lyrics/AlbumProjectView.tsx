@@ -122,7 +122,7 @@ export const AlbumProjectView: React.FC<AlbumProjectViewProps> = ({
     <div className="w-full flex flex-col bg-[#FAF9F5] min-h-[calc(100vh-140px)] animate-fade-in">
       {/* 1. ADAPTIVE HEADER */}
       {/* DESKTOP HEADER (1 Single Row: [←] (hidden on mobile) + Badge + Editable Title + Status + Track count + Sidebar Trigger) */}
-      <div className="hidden md:flex sticky top-0 z-20 bg-[#FAF9F5]/95 backdrop-blur-md border-b border-[#E5E4DE] py-2.5 items-center justify-between gap-3">
+      <div className="hidden md:flex sticky top-14 z-20 bg-[#FAF9F5]/95 backdrop-blur-md border-b border-[#E5E4DE] py-2.5 items-center justify-between gap-3">
         {/* Left: Back button (hidden on mobile, visible on desktop) + Badge + Big Title input */}
         <div className="flex items-center gap-2.5 flex-1 min-w-0">
           <button
@@ -288,7 +288,7 @@ export const AlbumProjectView: React.FC<AlbumProjectViewProps> = ({
             <p className="text-xs">Klik tombol "Tambah Track Baru" di bawah untuk memasukkan lagu pertama.</p>
           </div>
         ) : (
-          <div className="space-y-2">
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5">
             {tracks.map((track, idx) => {
               const finalVersion = track.versions?.find(v => v.isFinal) || track.versions?.[0];
               const displayKey = finalVersion?.key || track.key || 'C';

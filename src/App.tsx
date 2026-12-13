@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { TabType, SongDraft, ProjectType, SongStatus } from './types';
-import { BottomNav } from './components/BottomNav';
+import { BottomNav, TopNavbar } from './components/BottomNav';
 import { LyricListView } from './components/lyrics/LyricListView';
 import { LyricEditor } from './components/LyricEditor';
 import { ConceptEditor } from './components/lyrics/ConceptEditor';
@@ -285,16 +285,23 @@ export default function App() {
       {/* Offline Status Toast */}
       <OfflineIndicator />
 
+      {/* Persistent Desktop Top Navigation */}
+      <TopNavbar
+        currentTab={route.tab}
+        onSelectTab={handleSelectTab}
+        bankBarCount={barItems.length}
+      />
+
       {/* Main Responsive Content Workspace */}
       <main
-        className={`flex-1 w-full mx-auto pb-14 md:pb-16 ${
+        className={`flex-1 w-full pb-16 md:pb-8 ${
           isSettingsOpen
-            ? 'max-w-4xl px-3 sm:px-6 md:px-8 pt-3 sm:pt-6'
+            ? 'px-3 sm:px-5 lg:px-8 xl:px-10 pt-3 sm:pt-5'
             : isLyricEditorOpen || isLyricConceptOpen || isAlbumOpen
-            ? 'max-w-6xl px-0 sm:px-6 md:px-8 pt-1 sm:pt-3'
+            ? 'px-0 sm:px-5 lg:px-8 xl:px-10 pt-1 sm:pt-3'
             : isBarEditorOpen
-            ? 'max-w-6xl px-3 sm:px-6 md:px-8 pt-2 sm:pt-3'
-            : 'max-w-7xl px-3 sm:px-6 md:px-8 pt-3 sm:pt-6'
+            ? 'px-3 sm:px-5 lg:px-8 xl:px-10 pt-2 sm:pt-3'
+            : 'px-3 sm:px-5 lg:px-8 xl:px-10 pt-3 sm:pt-5'
         }`}
       >
         {/* Hidden Settings & Supabase SQL Setup View */}
@@ -368,7 +375,7 @@ export default function App() {
                 onUpdateProject={updateSong}
               />
             ) : (
-              <div className="max-w-5xl mx-auto">
+              <div className="w-full">
                 <LyricListView
                   songs={songs}
                   onSelectSong={handleSelectSongFromList}
@@ -414,8 +421,8 @@ export default function App() {
         )}
       </main>
 
-      {/* Persistent Bottom Navigation (Auto-hidden on mobile when keyboard is open in editors) */}
-      <div className={shouldHideBottomNavOnMobile ? 'hidden md:block' : 'block'}>
+      {/* Persistent Mobile Bottom Navigation (Auto-hidden on mobile when keyboard is open in editors) */}
+      <div className={shouldHideBottomNavOnMobile ? 'hidden' : 'block md:hidden'}>
         <BottomNav
           currentTab={route.tab}
           onSelectTab={handleSelectTab}

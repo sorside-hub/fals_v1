@@ -160,7 +160,7 @@ export const BarEditorView: React.FC<BarEditorViewProps> = ({
   return (
     <div className="w-full flex flex-col bg-[#FAF9F5] min-h-[calc(100vh-140px)] animate-fade-in">
       {/* 1. Header Toolbar */}
-      <div className="sticky top-0 z-30 bg-[#FAF9F5]/95 backdrop-blur-md border-b border-[#E5E4DE] py-2 px-1 mb-2">
+      <div className="sticky top-0 md:top-14 z-30 bg-[#FAF9F5]/95 backdrop-blur-md border-b border-[#E5E4DE] py-2 px-1 mb-2">
         <div className="flex items-center justify-between gap-2">
           {/* Left Controls */}
           <div className="flex items-center gap-2">
@@ -300,9 +300,9 @@ export const BarEditorView: React.FC<BarEditorViewProps> = ({
           </div>
         ) : (
           /* CASE B: Category is 'diksi' or 'metafor' -> No syllable gutter, has dedicated Makna field */
-          <div className="flex flex-col w-full">
+          <div className="flex flex-col lg:grid lg:grid-cols-2 w-full">
             {/* Main Word / Metaphor Input */}
-            <div className="p-4 sm:p-5 min-h-[140px] sm:min-h-[160px]">
+            <div className="p-4 sm:p-5 lg:p-6 min-h-[140px] lg:min-h-[260px]">
               <textarea
                 rows={4}
                 value={text}
@@ -317,8 +317,8 @@ export const BarEditorView: React.FC<BarEditorViewProps> = ({
             </div>
 
             {/* Dedicated Makna Section */}
-            <div className="border-t border-[#E5E4DE] bg-[#FFFFFF] p-4 sm:p-5 space-y-2">
-              <label className="text-xs font-bold text-[#1C1917] flex items-center gap-1.5 font-mono">
+            <div className="border-t lg:border-t-0 lg:border-l border-[#E5E4DE] bg-[#FFFFFF] p-4 sm:p-5 lg:p-6 space-y-2 flex flex-col">
+              <label className="text-xs font-bold text-[#1C1917] flex items-center gap-1.5 font-mono shrink-0">
                 <BookOpen className="w-3.5 h-3.5 text-[#57534E]" />
                 <span>Makna</span>
               </label>
@@ -331,7 +331,7 @@ export const BarEditorView: React.FC<BarEditorViewProps> = ({
                     ? 'Tulis makna, arti istilah, atau nuansa rasa dari kata ini...'
                     : 'Tulis maksud metafor, analogi simbolis, atau konteks suasana di sini...'
                 }
-                className="w-full text-xs sm:text-sm text-[#1C1917] bg-[#FAF9F5] border border-[#E5E4DE] rounded-xl p-3 focus:bg-[#FFFFFF] focus:border-[#1C1917] outline-hidden resize-none transition leading-relaxed placeholder:text-[#A8A29E]"
+                className="w-full flex-1 text-xs sm:text-sm text-[#1C1917] bg-[#FAF9F5] border border-[#E5E4DE] rounded-xl p-3 focus:bg-[#FFFFFF] focus:border-[#1C1917] outline-hidden resize-none transition leading-relaxed placeholder:text-[#A8A29E]"
               />
             </div>
           </div>

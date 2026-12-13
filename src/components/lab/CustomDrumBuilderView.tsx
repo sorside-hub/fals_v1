@@ -98,7 +98,7 @@ export const CustomDrumBuilderView: React.FC = () => {
   );
 
   return (
-    <div className="w-full max-w-5xl mx-auto space-y-4 pb-20 animate-fade-in select-none">
+    <div className="w-full space-y-4 animate-fade-in select-none">
       {/* Header Card */}
       <div className="flex items-center justify-between p-3.5 sm:p-4 bg-[#FFFFFF] border border-[#E5E4DE] rounded-2xl shadow-2xs">
         <div className="flex items-center gap-2">

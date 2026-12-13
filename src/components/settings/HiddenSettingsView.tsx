@@ -217,7 +217,7 @@ export const HiddenSettingsView: React.FC<HiddenSettingsViewProps> = ({ onBack }
   };
 
   return (
-    <div className="w-full max-w-4xl mx-auto space-y-6 pb-20 animate-fade-in">
+    <div className="w-full space-y-5 animate-fade-in">
       {/* Top Header */}
       <div className="flex items-center justify-between p-4 bg-[#FFFFFF] border border-[#E5E4DE] rounded-2xl shadow-2xs">
         <div className="flex items-center gap-3">
@@ -402,7 +402,7 @@ export const HiddenSettingsView: React.FC<HiddenSettingsViewProps> = ({ onBack }
           <h3 className="text-sm font-bold text-[#1C1917]">Panduan Setup Supabase 4 Langkah</h3>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-xs text-[#78716C]">
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5 text-xs text-[#78716C]">
           <div className="p-3.5 bg-[#FAF9F5] border border-[#E5E4DE] rounded-xl space-y-1.5">
             <span className="font-mono font-bold text-[#1C1917]">1. Buat Project Baru</span>
             <p className="leading-relaxed">

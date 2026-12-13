@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Play, Square, SlidersHorizontal, X, Volume2, Music2, Sparkles, ChevronUp, ChevronDown } from 'lucide-react';
 import { backingTrack, BACKING_TRACK_GENRES, BackingTrackGenre } from '../../utils/backingTrackEngine';
 import { useVirtualKeyboard } from '../../hooks/useVirtualKeyboard';
@@ -9,6 +9,7 @@ export const FloatingBackingTrackWidget: React.FC = () => {
   const [isMinimized, setIsMinimized] = useState(true);
   const { isKeyboardVisible } = useVirtualKeyboard();
   const [lastActivity, setLastActivity] = useState(Date.now());
+  const widgetRef = useRef<HTMLDivElement>(null);
 
   const resetInactivityTimer = () => {
     setLastActivity(Date.now());
@@ -33,13 +34,37 @@ export const FloatingBackingTrackWidget: React.FC = () => {
     return () => clearTimeout(timer);
   }, [isMinimized, isSetupOpen, lastActivity, state.isPlaying, state.bpm, state.genre, state.volume]);
 
+  // Auto-collapse immediately when clicking/tapping outside or scrolling anywhere while expanded
+  useEffect(() => {
+    if (isMinimized || isSetupOpen) return;
+
+    const handlePointerDownOutside = (e: PointerEvent) => {
+      if (widgetRef.current && !widgetRef.current.contains(e.target as Node)) {
+        setIsMinimized(true);
+      }
+    };
+
+    const handleScroll = () => {
+      setIsMinimized(true);
+    };
+
+    window.addEventListener('pointerdown', handlePointerDownOutside, true);
+    window.addEventListener('scroll', handleScroll, { passive: true, capture: true });
+
+    return () => {
+      window.removeEventListener('pointerdown', handlePointerDownOutside, true);
+      window.removeEventListener('scroll', handleScroll, { capture: true });
+    };
+  }, [isMinimized, isSetupOpen]);
+
   const activeGenreObj = BACKING_TRACK_GENRES.find((g) => g.id === state.genre) || BACKING_TRACK_GENRES[0];
 
   return (
     <>
       {/* FLOATING MINI PLAYER WIDGET (DOCK AT BOTTOM RIGHT ABOVE NAV BAR, SUBMERGED UNDER KEYBOARD ON MOBILE) */}
       <div
-        className={`fixed bottom-18 right-3 sm:right-6 z-40 select-none flex flex-col items-end gap-1.5 transition-all duration-150 ${
+        ref={widgetRef}
+        className={`fixed bottom-18 md:bottom-6 right-3 sm:right-6 z-40 select-none flex flex-col items-end gap-1.5 transition-all duration-150 ${
           isKeyboardVisible
             ? 'max-md:opacity-0 max-md:pointer-events-none max-md:invisible max-md:translate-y-3'
             : 'opacity-100 translate-y-0'
@@ -109,19 +134,23 @@ export const FloatingBackingTrackWidget: React.FC = () => {
             </button>
           </div>
         ) : (
-          /* Minimized Icon Pill */
+          /* Minimized Compact Trigger (Icon + ^ on mobile, + label on desktop) */
           <button
             type="button"
             onClick={() => setIsMinimized(false)}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full border shadow-xl transition active:scale-95 cursor-pointer font-mono text-[10px] font-bold ${
+            title={state.isPlaying ? `Beat Track Aktif (${state.bpm} BPM)` : 'Buka Kontrol Beat Track'}
+            aria-label="Buka Kontrol Beat Track"
+            className={`flex items-center gap-1 md:gap-1.5 px-2.5 md:px-3 py-1.5 rounded-full border shadow-xl transition active:scale-95 cursor-pointer font-mono text-[10.5px] font-bold ${
               state.isPlaying
-                ? 'bg-[#D97706] text-[#FAF9F5] border-[#D97706] animate-bounce'
-                : 'bg-[#1C1917] text-[#FAF9F5] border-[#383533]'
+                ? 'bg-[#D97706] text-[#FAF9F5] border-[#D97706] ring-2 ring-[#D97706]/30'
+                : 'bg-[#1C1917] text-[#FAF9F5] border-[#383533] hover:bg-[#292524]'
             }`}
           >
-            <Music2 className="w-3.5 h-3.5" />
-            <span>Beat Track</span>
-            <ChevronUp className="w-3 h-3 ml-0.5" />
+            <Music2 className={`w-3.5 h-3.5 shrink-0 ${state.isPlaying ? 'animate-pulse' : ''}`} />
+            <span className="hidden md:inline whitespace-nowrap">
+              {state.isPlaying ? `${state.bpm} BPM` : 'Beat Track'}
+            </span>
+            <ChevronUp className="w-3 h-3 shrink-0 opacity-85" />
           </button>
         )}
       </div>

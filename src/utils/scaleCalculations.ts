@@ -8,7 +8,6 @@ export interface ScaleNotePosition {
   degree: string;
   octave: number;
   role: 'root' | 'characteristic' | 'normal';
-  isTriadTone: boolean;
 }
 
 const DIATONIC_LETTERS = ['C', 'D', 'E', 'F', 'G', 'A', 'B'];
@@ -56,31 +55,6 @@ export function getDegreeLabel(semitones: number, useSharpFour: boolean = false)
     case 11: return '7';
     default: return `${semitones}`;
   }
-}
-
-export function getScaleTriadInfo(intervals: number[]): {
-  semitones: number[];
-  label: string;
-} {
-  const third = intervals.includes(4) ? 4 : intervals.includes(3) ? 3 : null;
-  const fifth = intervals.includes(7) ? 7 : intervals.includes(6) ? 6 : null;
-
-  const semitones = [0];
-  const parts = ['1'];
-
-  if (third !== null) {
-    semitones.push(third);
-    parts.push(third === 4 ? '3' : 'b3');
-  }
-  if (fifth !== null) {
-    semitones.push(fifth);
-    parts.push(fifth === 7 ? '5' : 'b5');
-  }
-
-  return {
-    semitones,
-    label: parts.join(' - '),
-  };
 }
 
 function spell7NoteDiatonic(rootCandidate: string, rootIdx: number, intervals: number[]): string[] {
@@ -211,7 +185,6 @@ export function getScalePatternPositions(
   const is7NoteScale = intervals.length === 7;
   const useSharpFour = isSharpFourScale(intervals);
   const pitchToNote = getScalePitchToNoteMap(root, intervals);
-  const triadSemitones = getScaleTriadInfo(intervals).semitones;
   const characteristicPitches = characteristicSemitones.map((i) => (rootIdx + i) % 12);
   const openStringMidis = [40, 45, 50, 55, 59, 64]; // strings 6, 5, 4, 3, 2, 1
 
@@ -287,7 +260,6 @@ export function getScalePatternPositions(
         degree,
         octave,
         role,
-        isTriadTone: triadSemitones.includes(semitones),
       };
     });
 
@@ -391,7 +363,6 @@ export function getScalePatternPositions(
       degree,
       octave,
       role,
-      isTriadTone: triadSemitones.includes(semitones),
     };
   });
 
@@ -415,7 +386,6 @@ export function getScalePatternPositions(
                 degree: charDegree,
                 octave: gString.openOctave + octaveDiff,
                 role: 'characteristic',
-                isTriadTone: triadSemitones.includes(charSemitone),
               });
             }
           }
@@ -446,7 +416,6 @@ export function getScaleFretboardPositions(
 
   const useSharpFour = isSharpFourScale(intervals);
   const pitchToNote = getScalePitchToNoteMap(root, intervals);
-  const triadSemitones = getScaleTriadInfo(intervals).semitones;
   const scalePitches = intervals.map((i) => (rootIdx + i) % 12);
   const characteristicPitches = characteristicSemitones.map((i) => (rootIdx + i) % 12);
 
@@ -479,7 +448,6 @@ export function getScaleFretboardPositions(
           degree,
           octave,
           role,
-          isTriadTone: triadSemitones.includes(semitones),
         });
       }
     }

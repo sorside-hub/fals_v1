@@ -10,6 +10,137 @@ interface LabDrawerSidebarProps {
   onSelectFeature: (feature: LabFeature) => void;
 }
 
+interface LabDesktopSidebarProps {
+  activeFeature: LabFeature;
+  onSelectFeature: (feature: LabFeature) => void;
+}
+
+const LAB_MENU_ITEMS = [
+  {
+    id: 'chords' as LabFeature,
+    title: 'Kamus Akor',
+    description: 'Cari posisi jari fretboard, variasi voicing, dan formula akor.',
+    icon: BookOpen,
+    available: true,
+  },
+  {
+    id: 'scales' as LabFeature,
+    title: 'Skala & Modus',
+    description: 'Eksplorasi nada melodi mayor, minor, pentatonik & modus modal.',
+    icon: Music,
+    available: true,
+  },
+  {
+    id: 'progressions' as LabFeature,
+    title: 'Progresi Akor',
+    description: 'Rangkai progresi akor, dengarkan loop tempo, dan kirim ke lirik.',
+    icon: GitBranch,
+    available: false,
+  },
+  {
+    id: 'backing-track' as LabFeature,
+    title: 'Drum Sequencer Builder',
+    description: 'Buat pola drum 8 bar kustom sendiri, pilih sound kit, atur BPM, dan simpan.',
+    icon: Disc,
+    available: true,
+  },
+];
+
+export const LabDesktopSidebar: React.FC<LabDesktopSidebarProps> = ({
+  activeFeature,
+  onSelectFeature,
+}) => {
+  return (
+    <div className="bg-[#FFFFFF] border border-[#E5E4DE] rounded-2xl shadow-2xs p-3.5 space-y-3.5">
+      {/* Sidebar Header */}
+      <div className="flex items-center gap-2 pb-2.5 border-b border-[#F0EFEA]">
+        <Sparkles className="w-4 h-4 text-[#1C1917] shrink-0" />
+        <h3 className="text-xs font-bold text-[#1C1917] tracking-tight">
+          Laboratorium Musik
+        </h3>
+      </div>
+
+      {/* Module List */}
+      <div className="space-y-1.5">
+        <div className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#78716C] px-1">
+          Pilih Modul
+        </div>
+
+        <div className="space-y-2">
+          {LAB_MENU_ITEMS.map((item) => {
+            const Icon = item.icon;
+            const isSelected = activeFeature === item.id;
+
+            return (
+              <button
+                key={item.id}
+                type="button"
+                disabled={!item.available}
+                onClick={() => {
+                  if (item.available) {
+                    onSelectFeature(item.id);
+                  }
+                }}
+                className={`w-full text-left p-2.5 rounded-xl border transition-all ${
+                  item.available ? 'cursor-pointer active:scale-[0.99]' : 'cursor-not-allowed opacity-65'
+                } ${
+                  isSelected
+                    ? 'bg-[#1C1917] text-[#FAF9F5] border-[#1C1917] shadow-xs'
+                    : 'bg-[#FAF9F5] hover:bg-[#F5F4EE] text-[#1C1917] border-[#E5E4DE] hover:border-[#D6D3D1]'
+                }`}
+              >
+                <div className="flex items-start gap-2.5">
+                  <div
+                    className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 border transition-colors ${
+                      isSelected
+                        ? 'bg-[#FAF9F5]/12 text-[#FAF9F5] border-[#FAF9F5]/20'
+                        : 'bg-[#FFFFFF] text-[#78716C] border-[#E5E4DE]'
+                    }`}
+                  >
+                    <Icon className="w-3.5 h-3.5" />
+                  </div>
+
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-1.5">
+                      <span
+                        className={`text-xs font-bold truncate ${
+                          isSelected ? 'text-[#FAF9F5]' : 'text-[#1C1917]'
+                        }`}
+                      >
+                        {item.title}
+                      </span>
+                      {!item.available && (
+                        <span className="px-1.5 py-0.5 text-[8.5px] font-mono font-bold uppercase tracking-wider rounded bg-[#FFFFFF] text-[#78716C] border border-[#E5E4DE] shrink-0">
+                          Soon
+                        </span>
+                      )}
+                      {isSelected && (
+                        <span className="w-2 h-2 rounded-full bg-emerald-400 ring-2 ring-emerald-400/25 shrink-0" />
+                      )}
+                    </div>
+                    <p
+                      className={`text-[10.5px] mt-0.5 leading-snug line-clamp-2 ${
+                        isSelected ? 'text-[#D6D3D1]' : 'text-[#78716C]'
+                      }`}
+                    >
+                      {item.description}
+                    </p>
+                  </div>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Footer Note */}
+      <div className="pt-2.5 border-t border-[#F0EFEA] text-[10px] font-mono text-[#78716C] text-center">
+        FALS Harmonic Engine v1.0
+      </div>
+    </div>
+  );
+};
+
 export const LabDrawerSidebar: React.FC<LabDrawerSidebarProps> = ({
   isOpen,
   onClose,
@@ -33,40 +164,9 @@ export const LabDrawerSidebar: React.FC<LabDrawerSidebarProps> = ({
 
   if (!isOpen) return null;
 
-  const menuItems = [
-    {
-      id: 'chords' as LabFeature,
-      title: 'Kamus Akor',
-      description: 'Cari posisi jari fretboard, variasi voicing, dan formula akor.',
-      icon: BookOpen,
-      available: true,
-    },
-    {
-      id: 'scales' as LabFeature,
-      title: 'Skala & Modus',
-      description: 'Eksplorasi nada melodi mayor, minor, pentatonik & modus modal.',
-      icon: Music,
-      available: true,
-    },
-    {
-      id: 'progressions' as LabFeature,
-      title: 'Progresi Akor',
-      description: 'Rangkai progresi akor, dengarkan loop tempo, dan kirim ke lirik.',
-      icon: GitBranch,
-      available: false,
-    },
-    {
-      id: 'backing-track' as LabFeature,
-      title: 'Drum Sequencer Builder',
-      description: 'Buat pola drum 8 bar kustom sendiri, pilih sound kit, atur BPM, dan simpan.',
-      icon: Disc,
-      available: true,
-    },
-  ];
-
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex justify-end animate-fade-in cursor-pointer"
+      className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex justify-end animate-fade-in cursor-pointer lg:hidden"
       onClick={onClose}
     >
       <div
@@ -96,7 +196,7 @@ export const LabDrawerSidebar: React.FC<LabDrawerSidebarProps> = ({
           </div>
 
           <div className="space-y-2">
-            {menuItems.map((item) => {
+            {LAB_MENU_ITEMS.map((item) => {
               const Icon = item.icon;
               const isSelected = activeFeature === item.id;
 

@@ -168,9 +168,9 @@ export const LyricListView: React.FC<LyricListViewProps> = ({
       />
 
       {/* Filter Status Progres & Search Bar */}
-      <div className="flex flex-col items-center gap-2.5">
-        {/* Status Filter Tabs (Centered) */}
-        <div className="inline-flex items-center gap-1 p-1 bg-[#F5F4EE] border border-[#E5E4DE] rounded-xl overflow-x-auto scrollbar-none text-xs">
+      <div className="flex flex-col md:flex-row items-center md:justify-between gap-2.5">
+        {/* Status Filter Tabs */}
+        <div className="inline-flex items-center gap-1 p-1 bg-[#F5F4EE] border border-[#E5E4DE] rounded-xl overflow-x-auto scrollbar-none text-xs max-w-full">
           {[
             { key: 'all', label: 'Semua' },
             { key: 'draft', label: 'Draft' },
@@ -192,14 +192,14 @@ export const LyricListView: React.FC<LyricListViewProps> = ({
         </div>
 
         {/* Search Bar */}
-        <div className="relative w-full max-w-sm">
+        <div className="relative w-full md:w-72 lg:w-80">
           <Search className="w-3.5 h-3.5 text-[#78716C] absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Cari judul, lirik, atau konsep..."
-            className="w-full pl-8 pr-3 py-1.5 text-xs bg-[#FFFFFF] border border-[#E5E4DE] rounded-xl text-[#1C1917] outline-hidden focus:border-[#1C1917]"
+            className="w-full pl-8 pr-3 py-1.5 sm:py-2 text-xs bg-[#FFFFFF] border border-[#E5E4DE] rounded-xl text-[#1C1917] outline-hidden focus:border-[#1C1917] shadow-2xs"
           />
         </div>
       </div>
@@ -211,7 +211,7 @@ export const LyricListView: React.FC<LyricListViewProps> = ({
           <p className="text-xs">Klik tombol "+ Lirik Baru" untuk membuat lembar karya barumu.</p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">
           {filteredSongs.map(song => {
             const isCollection = song.projectType === 'ep' || song.projectType === 'album';
             const finalVersion = song.versions?.find(v => v.isFinal) || song.versions?.[0];

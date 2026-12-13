@@ -50,7 +50,7 @@ export const ConceptEditor: React.FC<ConceptEditorProps> = ({
     <div className="w-full flex flex-col bg-[#FAF9F5] min-h-[calc(100vh-140px)] animate-fade-in space-y-3">
       {/* Minimalist Header */}
       {/* On Desktop: Show ← Back Button. On Mobile: HIDE ← Back Button as requested */}
-      <div className="sticky top-0 z-20 bg-[#FAF9F5]/95 backdrop-blur-md border-b border-[#E5E4DE] py-2.5 px-3 sm:px-4 flex items-center justify-between gap-3">
+      <div className="sticky top-0 md:top-14 z-20 bg-[#FAF9F5]/95 backdrop-blur-md border-b border-[#E5E4DE] py-2.5 px-3 sm:px-4 flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
           {/* Desktop Back Button ONLY (hidden on mobile) */}
           {onBack && (
@@ -79,8 +79,10 @@ export const ConceptEditor: React.FC<ConceptEditorProps> = ({
       </div>
 
       {/* Main Minimalist TipTap Writing Canvas (No Syllable Counter Gutter) */}
-      <div className="flex-1 w-full max-w-4xl mx-auto bg-[#FFFFFF] border border-[#E5E4DE] rounded-2xl shadow-2xs p-4 sm:p-6 my-2">
-        <EditorContent editor={editor} />
+      <div className="flex-1 w-full px-3 sm:px-0 py-2 flex flex-col">
+        <div className="flex-1 w-full bg-[#FFFFFF] border border-[#E5E4DE] rounded-2xl shadow-2xs p-4 sm:p-6 lg:p-8">
+          <EditorContent editor={editor} />
+        </div>
       </div>
     </div>
   );

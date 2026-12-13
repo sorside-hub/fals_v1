@@ -6,6 +6,7 @@ export interface LabSessionState {
   chordType: string;
   chordBassNote: string;
   chordShapeIndex: number;
+  chordDisplayLabelMode: 'note' | 'degree';
   scaleRootNote: string;
   selectedScaleId: string;
   scalePatternIndex: number;
@@ -15,7 +16,6 @@ export interface LabSessionState {
   scalePlayDirection: 'up-down' | 'up' | 'down';
   scaleFullNeckMode: 'snake' | 'sequential' | 'single';
   scaleFullNeckStartPoint: 'pattern1' | 'nut';
-  scaleHighlightTriad: boolean;
 }
 
 // In-memory session store: persists across tab/view navigation while app is open,
@@ -26,6 +26,7 @@ const labSessionState: LabSessionState = {
   chordType: '',
   chordBassNote: '',
   chordShapeIndex: 0,
+  chordDisplayLabelMode: 'note',
   scaleRootNote: 'C',
   selectedScaleId: 'diatonic-major',
   scalePatternIndex: 0,
@@ -35,7 +36,6 @@ const labSessionState: LabSessionState = {
   scalePlayDirection: 'up-down',
   scaleFullNeckMode: 'snake',
   scaleFullNeckStartPoint: 'nut',
-  scaleHighlightTriad: false,
 };
 
 export function getLabSessionState(): LabSessionState {

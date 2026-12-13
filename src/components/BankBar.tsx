@@ -81,7 +81,7 @@ export const BankBar: React.FC<BankBarProps> = ({
 
   // Otherwise, show the gallery list of bars
   return (
-    <div className="max-w-5xl mx-auto">
+    <div className="w-full">
       <BankBarListView
         barItems={barItems}
         onSelectBar={handleSelectBar}

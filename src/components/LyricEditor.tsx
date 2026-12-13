@@ -695,7 +695,7 @@ export const LyricEditor: React.FC<LyricEditorProps> = ({
     <div className="w-full flex flex-col bg-[#FAF9F5] min-h-[calc(100vh-140px)] animate-fade-in">
       {/* 1. Adaptive Header */}
       {/* DESKTOP HEADER (1 Single Row: [←] + Title + Key + Status) */}
-      <div className="hidden md:flex sticky top-0 z-20 bg-[#FAF9F5]/95 backdrop-blur-md border-b border-[#E5E4DE] py-2.5 items-center justify-between gap-3">
+      <div className="hidden md:flex sticky top-14 z-20 bg-[#FAF9F5]/95 backdrop-blur-md border-b border-[#E5E4DE] py-2.5 items-center justify-between gap-3">
         {/* Left: Back button (icon only) & Big Inline Title with parent album indicator */}
         <div className="flex items-center gap-2.5 flex-1 min-w-0">
           {onBack && (

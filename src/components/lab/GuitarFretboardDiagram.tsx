@@ -4,6 +4,7 @@ import { GUITAR_STRINGS } from '../../data/constants';
 import { getGuitarFretNote } from '../../utils/musicTheory';
 import { Volume2, Play, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { sound } from '../../utils/audioEngine';
+import { getLabSessionState, updateLabSessionState } from '../../utils/labSessionState';
 
 interface GuitarFretboardDiagramProps {
   chordName: string;
@@ -29,6 +30,9 @@ export const GuitarFretboardDiagram: React.FC<GuitarFretboardDiagramProps> = ({
   onShapeIndexChange,
 }) => {
   const [selectedShapeIndex, setSelectedShapeIndex] = useState(initialShapeIndex);
+  const [displayLabelMode, setDisplayLabelMode] = useState<'note' | 'degree'>(
+    getLabSessionState().chordDisplayLabelMode
+  );
   const [activeString, setActiveString] = useState<number | null>(null);
   const timeoutsRef = useRef<ReturnType<typeof setTimeout>[]>([]);
   const prevChordNameRef = useRef<string>(chordName);
@@ -60,6 +64,11 @@ export const GuitarFretboardDiagram: React.FC<GuitarFretboardDiagramProps> = ({
   const updateShapeIndex = (newIndex: number) => {
     setSelectedShapeIndex(newIndex);
     onShapeIndexChange?.(newIndex);
+  };
+
+  const handleDisplayLabelModeChange = (mode: 'note' | 'degree') => {
+    setDisplayLabelMode(mode);
+    updateLabSessionState({ chordDisplayLabelMode: mode });
   };
 
   const triggerSingleNote = (stringNum: number, fret: number | 'x') => {
@@ -188,25 +197,52 @@ export const GuitarFretboardDiagram: React.FC<GuitarFretboardDiagramProps> = ({
             </div>
           </div>
 
-          {onClose && (
-            <button
-              type="button"
-              onClick={onClose}
-              className="w-8 h-8 rounded-xl bg-[#FAF9F5] hover:bg-[#F5F4EE] active:scale-95 border border-[#E5E4DE] text-[#1C1917] flex items-center justify-center transition cursor-pointer shadow-2xs shrink-0 ml-1"
-              title="Tutup (Esc)"
-            >
-              <X className="w-4 h-4 text-[#78716C]" />
-            </button>
-          )}
+          <div className="flex items-center gap-1.5 shrink-0">
+            {/* Display Mode: Nada vs Rumus */}
+            <div className="flex items-center bg-[#FAF9F5] border border-[#E5E4DE] p-0.5 rounded-xl shadow-2xs text-[10.5px] font-mono font-bold">
+              <button
+                type="button"
+                onClick={() => handleDisplayLabelModeChange('note')}
+                className={`px-2 py-1 rounded-lg transition cursor-pointer ${
+                  displayLabelMode === 'note'
+                    ? 'bg-[#1C1917] text-[#FAF9F5]'
+                    : 'text-[#78716C] hover:text-[#1C1917]'
+                }`}
+              >
+                Nada
+              </button>
+              <button
+                type="button"
+                onClick={() => handleDisplayLabelModeChange('degree')}
+                className={`px-2 py-1 rounded-lg transition cursor-pointer ${
+                  displayLabelMode === 'degree'
+                    ? 'bg-[#1C1917] text-[#FAF9F5]'
+                    : 'text-[#78716C] hover:text-[#1C1917]'
+                }`}
+              >
+                Rumus
+              </button>
+            </div>
+
+            {onClose && (
+              <button
+                type="button"
+                onClick={onClose}
+                className="w-8 h-8 rounded-xl bg-[#FAF9F5] hover:bg-[#F5F4EE] active:scale-95 border border-[#E5E4DE] text-[#1C1917] flex items-center justify-center transition cursor-pointer shadow-2xs shrink-0"
+                title="Tutup (Esc)"
+              >
+                <X className="w-4 h-4 text-[#78716C]" />
+              </button>
+            )}
+          </div>
         </div>
 
-        {/* Compact Metadata Row: Nada & Formula (Symmetrically Centered Vertically & Horizontally) */}
-        <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[10.5px] font-mono py-2.5 border-y border-[#F0EFEA] text-center">
+        {/* Compact Metadata Row: Nada & Formula (2 Clean Balanced Lines) */}
+        <div className="flex flex-col items-center justify-center gap-0.5 text-[10.5px] font-mono py-2 border-y border-[#F0EFEA] text-center">
           <div>
             <span className="text-[#78716C]">Nada:</span>{' '}
             <span className="font-bold text-[#1C1917]">{notes.join(' - ')}</span>
           </div>
-          <span className="text-[#D6D3D1]" aria-hidden="true">•</span>
           <div>
             <span className="text-[#78716C]">Rumus:</span>{' '}
             <span className="font-semibold text-[#44403C]">{formulaNames}</span>
@@ -367,9 +403,13 @@ export const GuitarFretboardDiagram: React.FC<GuitarFretboardDiagramProps> = ({
               );
             }
 
-            // Open string (O) with Note Name Display
+            // Open string (O) with Note Name or Degree Display
             if (pos.fret === 0) {
               const openNoteName = pos.note || GUITAR_STRINGS.find(s => s.stringNumber === pos.stringNum)?.openNote || '';
+              const openLabel =
+                displayLabelMode === 'degree'
+                  ? pos.degree || openNoteName
+                  : openNoteName;
               const isRoot = pos.degree === 'R';
 
               return (
@@ -390,11 +430,11 @@ export const GuitarFretboardDiagram: React.FC<GuitarFretboardDiagramProps> = ({
                     x={sx}
                     y={padY - 13}
                     textAnchor="middle"
-                    className={`text-[8.5px] font-mono font-bold pointer-events-none ${
+                    className={`text-[8px] font-mono font-bold pointer-events-none ${
                       isPlaying || isRoot ? 'fill-[#FAF9F5]' : 'fill-[#1C1917]'
                     }`}
                   >
-                    {openNoteName}
+                    {openLabel}
                   </text>
                 </g>
               );
@@ -405,6 +445,10 @@ export const GuitarFretboardDiagram: React.FC<GuitarFretboardDiagramProps> = ({
             if (fretIndex >= 0 && fretIndex < numFrets) {
               const cy = padY + fretIndex * fretSpacing + fretSpacing / 2;
               const isRoot = pos.degree === 'R';
+              const fretLabel =
+                displayLabelMode === 'degree'
+                  ? pos.degree || pos.note || ''
+                  : pos.note || pos.degree || '';
 
               return (
                 <g
@@ -425,9 +469,9 @@ export const GuitarFretboardDiagram: React.FC<GuitarFretboardDiagramProps> = ({
                     x={sx}
                     y={cy + 3}
                     textAnchor="middle"
-                    className="text-[9px] font-mono font-bold fill-[#FAF9F5] pointer-events-none"
+                    className="text-[8.5px] font-mono font-bold fill-[#FAF9F5] pointer-events-none"
                   >
-                    {pos.note || pos.degree}
+                    {fretLabel}
                   </text>
                 </g>
               );

@@ -137,9 +137,9 @@ export const BankBarListView: React.FC<BankBarListViewProps> = ({
         }}
       />
 
-      {/* Category Filter Tabs & Search Bar (Centered, matching Lyric tab) */}
-      <div className="flex flex-col items-center gap-2.5">
-        <div className="inline-flex items-center gap-1 p-1 bg-[#F5F4EE] border border-[#E5E4DE] rounded-xl overflow-x-auto scrollbar-none text-xs">
+      {/* Category Filter Tabs & Search Bar */}
+      <div className="flex flex-col md:flex-row items-center md:justify-between gap-2.5">
+        <div className="inline-flex items-center gap-1 p-1 bg-[#F5F4EE] border border-[#E5E4DE] rounded-xl overflow-x-auto scrollbar-none text-xs max-w-full">
           {categories.map(cat => (
             <button
               key={cat.key}
@@ -156,14 +156,14 @@ export const BankBarListView: React.FC<BankBarListViewProps> = ({
         </div>
 
         {/* Search Bar matching LyricListView */}
-        <div className="relative w-full max-w-sm">
+        <div className="relative w-full md:w-72 lg:w-80">
           <Search className="w-3.5 h-3.5 text-[#78716C] absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Cari kata, metafor, makna, atau bar..."
-            className="w-full pl-8 pr-3 py-1.5 text-xs bg-[#FFFFFF] border border-[#E5E4DE] rounded-xl text-[#1C1917] outline-hidden focus:border-[#1C1917] shadow-2xs"
+            className="w-full pl-8 pr-3 py-1.5 sm:py-2 text-xs bg-[#FFFFFF] border border-[#E5E4DE] rounded-xl text-[#1C1917] outline-hidden focus:border-[#1C1917] shadow-2xs"
           />
         </div>
       </div>
@@ -181,7 +181,7 @@ export const BankBarListView: React.FC<BankBarListViewProps> = ({
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">
           {filteredBars.map(bar => {
             const isBarOrHook = bar.category === 'bar' || bar.category === 'hook' || (bar.category as string) === 'punchline' || (bar.category as string) === 'rhyme';
             const isDiksiOrMetafor = bar.category === 'diksi' || bar.category === 'metafor' || (bar.category as string) === 'metaphor' || (bar.category as string) === 'idea';
