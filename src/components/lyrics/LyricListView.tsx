@@ -153,7 +153,7 @@ export const LyricListView: React.FC<LyricListViewProps> = ({
             className="flex items-center justify-center gap-1.5 px-3 py-1.5 sm:px-3.5 sm:py-2 bg-[#1C1917] text-[#FAF9F5] rounded-xl text-xs font-semibold hover:bg-[#292524] transition cursor-pointer shadow-xs"
           >
             <Plus className="w-3.5 h-3.5" />
-            <span>Lirik Baru</span>
+            <span>Lirik</span>
           </button>
         </div>
       </div>
@@ -208,7 +208,7 @@ export const LyricListView: React.FC<LyricListViewProps> = ({
       {filteredSongs.length === 0 ? (
         <div className="p-8 text-center bg-[#FFFFFF] border border-[#E5E4DE] rounded-2xl text-[#78716C] space-y-2">
           <p className="text-sm font-semibold text-[#1C1917]">Tidak ada karya di kategori ini</p>
-          <p className="text-xs">Klik tombol "+ Lirik Baru" untuk membuat lembar karya barumu.</p>
+          <p className="text-xs">Klik tombol "+ Lirik" untuk membuat lembar karya barumu.</p>
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">

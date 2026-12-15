@@ -171,7 +171,7 @@ export const BarEditorView: React.FC<BarEditorViewProps> = ({
                 triggerSave();
                 onBack();
               }}
-              className="hidden sm:flex items-center justify-center w-8 h-8 rounded-lg border border-[#E5E4DE] bg-[#FFFFFF] hover:bg-[#F5F4EE] transition cursor-pointer text-[#57534E] shadow-2xs"
+              className="hidden md:flex items-center justify-center w-8 h-8 rounded-lg border border-[#E5E4DE] bg-[#FFFFFF] hover:bg-[#F5F4EE] transition cursor-pointer text-[#57534E] shadow-2xs"
               title="Kembali ke Amunisi"
             >
               <ArrowLeft className="w-4 h-4" />

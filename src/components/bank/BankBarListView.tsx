@@ -123,7 +123,7 @@ export const BankBarListView: React.FC<BankBarListViewProps> = ({
             className="flex items-center justify-center gap-1.5 px-3 py-1.5 sm:px-3.5 sm:py-2 bg-[#1C1917] text-[#FAF9F5] rounded-xl text-xs font-semibold hover:bg-[#292524] transition cursor-pointer shadow-xs"
           >
             <Plus className="w-3.5 h-3.5" />
-            <span>Amunisi Baru</span>
+            <span>Amunisi</span>
           </button>
         </div>
       </div>
@@ -177,7 +177,7 @@ export const BankBarListView: React.FC<BankBarListViewProps> = ({
           <p className="text-xs">
             {search.trim()
               ? `Tidak ditemukan amunisi dengan kata kunci "${search.trim()}".`
-              : 'Klik tombol "Amunisi Baru" untuk menambah kata, metafor, atau bar.'}
+              : 'Klik tombol "+ Amunisi" untuk menambah kata, metafor, atau bar.'}
           </p>
         </div>
       ) : (

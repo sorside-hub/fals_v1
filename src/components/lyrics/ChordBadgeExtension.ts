@@ -40,7 +40,7 @@ export const ChordBadgeNode = Node.create({
       mergeAttributes(HTMLAttributes, {
         'data-chord': chord,
         class: 'chord-badge inline-flex items-center px-1 py-0 my-0 mx-0.5 rounded font-mono font-bold text-[11px] sm:text-[12px] bg-[#1C1917] text-[#FAF9F5] shadow-2xs cursor-pointer select-none hover:bg-[#292524] active:scale-95 transition-all',
-        title: `Akor ${chord} • Klik untuk diagram piano/fretboard & audio`,
+        title: `Akor ${chord} • Klik untuk diagram fretboard & audio`,
       }),
       ['span', { class: 'chord-name tracking-tight pointer-events-none' }, chord],
     ];

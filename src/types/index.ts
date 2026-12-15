@@ -55,7 +55,7 @@ export interface TheoryTheme {
     quickTip: string;
     defaultRoot: string;
     highlightNotes: string[];
-    toolType: 'piano' | 'fretboard' | 'circle' | 'chords';
+    toolType: 'fretboard' | 'circle' | 'chords';
   };
   deepDive: {
     overview: string;
@@ -85,7 +85,7 @@ export interface TheoryLesson {
     bulletPoints?: string[];
     proTip?: string;
   }[];
-  interactiveTool: 'piano' | 'fretboard' | 'circle' | 'chords';
+  interactiveTool: 'fretboard' | 'circle' | 'chords';
   defaultRootNote?: string;
   highlightNotes?: string[];
   recommendedChords?: string[];

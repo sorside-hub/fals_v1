@@ -1,7 +1,7 @@
 import React, { useEffect } from 'react';
-import { X, BookOpen, Music, GitBranch, Sparkles, Disc } from 'lucide-react';
+import { X, BookOpen, Music, GitBranch, Headphones, Sparkles, Disc } from 'lucide-react';
 
-export type LabFeature = 'chords' | 'scales' | 'progressions' | 'backing-track';
+export type LabFeature = 'chords' | 'scales' | 'progressions' | 'jamming' | 'backing-track';
 
 interface LabDrawerSidebarProps {
   isOpen: boolean;
@@ -33,9 +33,16 @@ const LAB_MENU_ITEMS = [
   {
     id: 'progressions' as LabFeature,
     title: 'Progresi Akor',
-    description: 'Rangkai progresi akor, dengarkan loop tempo, dan kirim ke lirik.',
+    description: 'Susun progresi & split bar, rekomendasi nada dasar, dan simpan ke daftar.',
     icon: GitBranch,
-    available: false,
+    available: true,
+  },
+  {
+    id: 'jamming' as LabFeature,
+    title: 'Jamming & Melodi',
+    description: 'Latihan melodi & solo gitar mengikuti progresi akormu secara real-time.',
+    icon: Headphones,
+    available: true,
   },
   {
     id: 'backing-track' as LabFeature,

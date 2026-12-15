@@ -987,7 +987,7 @@ export const LyricEditor: React.FC<LyricEditorProps> = ({
         </div>
       </div>
 
-      {/* 4. Interactive Chord Inspection Modal (Piano Roll & Guitar Fretboard) */}
+      {/* 4. Interactive Chord Inspection Modal (Guitar Fretboard) */}
       <ChordInspectionModal
         isOpen={Boolean(selectedChordForInspection)}
         onClose={() => setSelectedChordForInspection(null)}

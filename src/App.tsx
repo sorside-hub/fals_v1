@@ -14,6 +14,7 @@ import { useBarBank } from './hooks/useBarBank';
 import { useAppNavigation } from './hooks/useAppNavigation';
 import { useVirtualKeyboard } from './hooks/useVirtualKeyboard';
 import { FloatingBackingTrackWidget } from './components/common/FloatingBackingTrackWidget';
+import { getLabSessionState, updateLabSessionState } from './utils/labSessionState';
 
 export default function App() {
   // Native History, Hash Routing, and Scroll Retention Engine
@@ -62,6 +63,15 @@ export default function App() {
   const [lastLyricSubView, setLastLyricSubView] = useState<'list' | 'editor'>('list');
   const [lastActiveBarId, setLastActiveBarId] = useState<string | null>(null);
   const [lastBankSubView, setLastBankSubView] = useState<'list' | 'editor'>('list');
+  const [lastLabHash, setLastLabHash] = useState<string>(() => {
+    const sess = getLabSessionState();
+    if (sess.activeFeature === 'progressions' && sess.progSubView === 'editor') {
+      return sess.progLoadedId
+        ? `#lab/progressions/editor/${encodeURIComponent(sess.progLoadedId)}`
+        : '#lab/progressions/editor';
+    }
+    return `#lab/${sess.activeFeature || 'chords'}`;
+  });
 
   // Route transition auto-cleanup for empty drafts
   const prevRouteRef = useRef(route);
@@ -102,8 +112,20 @@ export default function App() {
       } else {
         setLastBankSubView('list');
       }
+    } else if (route.tab === 'lab') {
+      if (route.labFeature) {
+        setLastLabHash(route.rawHash);
+        updateLabSessionState({
+          activeFeature: route.labFeature,
+          ...(route.labFeature === 'progressions'
+            ? { progSubView: route.subView === 'editor' ? 'editor' : 'list' }
+            : {}),
+        });
+      } else {
+        navigate(lastLabHash, true, true);
+      }
     }
-  }, [route, findSong, currentSongId, selectSong]);
+  }, [route, findSong, currentSongId, selectSong, navigate, lastLabHash]);
 
   // Handle PWA Long-Press App Shortcuts (+ Lirik Single, + Amunisi)
   useEffect(() => {
@@ -160,7 +182,15 @@ export default function App() {
         }
       }
     } else if (tab === 'lab') {
-      navigate('#lab');
+      if (route.tab === 'lab') {
+        if (route.labFeature === 'progressions' && route.subView === 'editor') {
+          navigate('#lab/progressions');
+        } else {
+          navigate(lastLabHash);
+        }
+      } else {
+        navigate(lastLabHash);
+      }
     } else if (tab === 'bank') {
       if (route.tab === 'bank') {
         // If currently ALREADY in bank tab and in editor: clicking bank tab toggles back to list view
@@ -306,7 +336,7 @@ export default function App() {
       >
         {/* Hidden Settings & Supabase SQL Setup View */}
         {isSettingsOpen ? (
-          <HiddenSettingsView onBack={() => navigate('#lyrics')} />
+          <HiddenSettingsView onBack={() => goBack('#lyrics')} />
         ) : (
           <>
             {/* Tab Lirik: Multi-View (List View ➔ Album View ➔ Full Bleed Canvas Editor / Concept Editor) */}
@@ -316,7 +346,15 @@ export default function App() {
               <ConceptEditor
                 currentSong={currentSong}
                 onUpdateSong={updateSong}
-                onBack={goBack}
+                onBack={() => {
+                  const fallback = currentParentAlbum
+                    ? `#lyrics/album/${currentParentAlbum.id}`
+                    : `#lyrics/editor/${currentSong.id}`;
+                  goBack(
+                    fallback,
+                    (prev) => prev.startsWith('#lyrics/editor/') || prev.startsWith('#lyrics/album/')
+                  );
+                }}
               />
             ) : isLyricEditorOpen ? (
               <LyricEditor
@@ -348,17 +386,16 @@ export default function App() {
                 insertedBarText={insertedBarText}
                 onClearInsertedBar={() => setInsertedBarText(null)}
                 onBack={() => {
-                  if (currentParentAlbum) {
-                    navigate(`#lyrics/album/${currentParentAlbum.id}`);
-                  } else {
-                    navigate('#lyrics');
-                  }
+                  const target = currentParentAlbum
+                    ? `#lyrics/album/${currentParentAlbum.id}`
+                    : '#lyrics';
+                  goBack(target, (prev) => prev === target);
                 }}
               />
             ) : isAlbumOpen && currentAlbumProject ? (
               <AlbumProjectView
                 project={currentAlbumProject}
-                onBackToStudio={() => navigate('#lyrics')}
+                onBackToStudio={() => goBack('#lyrics', (prev) => prev === '#lyrics')}
                 onOpenConceptEditor={() => {
                   selectSong(currentAlbumProject);
                   navigate(`#lyrics/concept/${currentAlbumProject.id}`);
@@ -390,7 +427,29 @@ export default function App() {
         {/* Tab Lab: Kamus Akor, Skala, Progresi */}
         {route.tab === 'lab' && (
           <div className="animate-fade-in w-full">
-            <LabView />
+            <LabView
+              activeFeature={route.labFeature || getLabSessionState().activeFeature || 'chords'}
+              progressionSubView={
+                route.labFeature === 'progressions' && route.subView === 'editor' ? 'editor' : 'list'
+              }
+              progressionId={
+                route.labFeature === 'progressions' && route.subView === 'editor' ? route.id : null
+              }
+              onSelectFeature={(feat) => navigate(`#lab/${feat}`)}
+              onOpenProgressionEditor={(progId) =>
+                navigate(
+                  progId
+                    ? `#lab/progressions/editor/${encodeURIComponent(progId)}`
+                    : '#lab/progressions/editor'
+                )
+              }
+              onBackFromProgressionEditor={() =>
+                goBack('#lab/progressions', (prev) => prev === '#lab/progressions')
+              }
+              onBackFromJamming={() =>
+                goBack('#lab/progressions', (prev) => prev.startsWith('#lab/progressions'))
+              }
+            />
           </div>
         )}
 
@@ -412,7 +471,7 @@ export default function App() {
               }}
               onBackFromEditor={() => {
                 setLastBankSubView('list');
-                navigate('#bank');
+                goBack('#bank', (prev) => prev === '#bank');
               }}
             />
           </div>
@@ -430,8 +489,12 @@ export default function App() {
         />
       </div>
 
-      {/* Global Floating Backing Track Player & Setup Widget */}
-      <FloatingBackingTrackWidget />
+      {/* Global Floating Backing Track Player & Setup Widget (hidden inside Progresi Editor & Jamming) */}
+      {!(
+        route.tab === 'lab' &&
+        ((route.labFeature === 'progressions' && route.subView === 'editor') ||
+          route.labFeature === 'jamming')
+      ) && <FloatingBackingTrackWidget />}
     </div>
   );
 }

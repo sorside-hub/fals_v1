@@ -1,8 +1,8 @@
 // Web Audio API Sound Engine for FALS
 // High-fidelity physical modeling (Karplus-Strong) + Studio SoundFont sample streaming
-// 100% responsive, zero external blocking, realistic acoustic guitar & piano
+// 100% responsive, zero external blocking, realistic acoustic guitar
 
-export type InstrumentType = 'guitar' | 'piano';
+export type InstrumentType = 'guitar';
 export type GuitarSoundMode = 'studio' | 'karplus' | 'synth';
 
 // Standard scientific pitch notation helpers
@@ -38,6 +38,7 @@ class AudioEngine {
   private ctx: AudioContext | null = null;
   private isMuted: boolean = false;
   private masterGain: GainNode | null = null;
+  private chordBusGain: GainNode | null = null;
   private compressor: DynamicsCompressorNode | null = null;
 
   // Guitar mode setting: 'studio' (real studio soundfont with instant Karplus fallback) | 'karplus' | 'synth'
@@ -80,6 +81,10 @@ class AudioEngine {
 
       this.masterGain.connect(this.compressor);
       this.compressor.connect(this.ctx.destination);
+
+      this.chordBusGain = this.ctx.createGain();
+      this.chordBusGain.gain.value = 1;
+      this.chordBusGain.connect(this.masterGain);
 
       if (this.predecodePending && this.soundfontLoaded) {
         this.predecodeCommonNotes();
@@ -229,7 +234,12 @@ class AudioEngine {
   /**
    * Play from pre-recorded Studio SoundFont
    */
-  private async playSoundFontNote(noteKey: string, duration: number = 2.5, delay: number = 0): Promise<boolean> {
+  private async playSoundFontNote(
+    noteKey: string,
+    duration: number = 2.5,
+    delay: number = 0,
+    targetBus?: AudioNode
+  ): Promise<boolean> {
     if (!this.ctx || !this.masterGain) return false;
 
     let buffer = await this.loadSampleBuffer(noteKey);
@@ -245,7 +255,7 @@ class AudioEngine {
     gainNode.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
 
     source.connect(gainNode);
-    gainNode.connect(this.masterGain);
+    gainNode.connect(targetBus || this.masterGain);
 
     source.start(startTime);
     source.stop(startTime + duration + 0.1);
@@ -304,7 +314,13 @@ class AudioEngine {
   /**
    * Play guitar note using calibrated Karplus-Strong string physical modeling
    */
-  private playKarplusNote(frequency: number, noteKey: string, duration: number = 2.4, delay: number = 0) {
+  private playKarplusNote(
+    frequency: number,
+    noteKey: string,
+    duration: number = 2.4,
+    delay: number = 0,
+    targetBus?: AudioNode
+  ) {
     if (!this.ctx || !this.masterGain) return;
 
     const buffer = this.getOrCreateKarplusBuffer(frequency, noteKey, duration);
@@ -341,7 +357,7 @@ class AudioEngine {
     bodyFilter.connect(soundboardFilter);
     soundboardFilter.connect(highFilter);
     highFilter.connect(gainNode);
-    gainNode.connect(this.masterGain);
+    gainNode.connect(targetBus || this.masterGain);
 
     source.start(startTime);
     source.stop(startTime + duration + 0.1);
@@ -350,7 +366,12 @@ class AudioEngine {
   /**
    * Legacy synthetic oscillator (fallback only)
    */
-  private playSynthGuitarNote(frequency: number, duration: number = 2.0, delay: number = 0) {
+  private playSynthGuitarNote(
+    frequency: number,
+    duration: number = 2.0,
+    delay: number = 0,
+    targetBus?: AudioNode
+  ) {
     if (!this.ctx || !this.masterGain) return;
     const startTime = this.ctx.currentTime + delay;
 
@@ -375,7 +396,7 @@ class AudioEngine {
     oscSaw.connect(filter);
     oscTri.connect(filter);
     filter.connect(gainNode);
-    gainNode.connect(this.masterGain);
+    gainNode.connect(targetBus || this.masterGain);
 
     oscSaw.start(startTime);
     oscTri.start(startTime);
@@ -389,7 +410,13 @@ class AudioEngine {
    * Automatically and instantaneously falls back to calibrated Karplus-Strong string physical modeling
    * when samples are still loading or if offline.
    */
-  public playGuitarNote(noteName: string, octave: number = 3, duration: number = 2.5, delay: number = 0) {
+  public playGuitarNote(
+    noteName: string,
+    octave: number = 3,
+    duration: number = 2.5,
+    delay: number = 0,
+    targetBus?: AudioNode
+  ) {
     if (this.isMuted) return;
     this.initContext();
     if (!this.ctx || !this.masterGain) return;
@@ -399,126 +426,79 @@ class AudioEngine {
 
     // If explicit synth requested
     if (this.guitarMode === 'synth') {
-      this.playSynthGuitarNote(freq, duration, delay);
+      this.playSynthGuitarNote(freq, duration, delay, targetBus);
       return;
     }
 
     // If pure Karplus-Strong requested
     if (this.guitarMode === 'karplus') {
-      this.playKarplusNote(freq, soundfontKey, duration, delay);
+      this.playKarplusNote(freq, soundfontKey, duration, delay, targetBus);
       return;
     }
 
     // Default 'studio' mode:
     // If SoundFont is loaded, try playing studio sample
     if (this.soundfontLoaded) {
-      this.playSoundFontNote(soundfontKey, duration, delay).then((success) => {
+      this.playSoundFontNote(soundfontKey, duration, delay, targetBus).then((success) => {
         if (!success) {
-          this.playKarplusNote(freq, soundfontKey, duration, delay);
+          this.playKarplusNote(freq, soundfontKey, duration, delay, targetBus);
         }
       });
     } else {
       // Instant Karplus-Strong physical string simulation with 0ms delay
-      this.playKarplusNote(freq, soundfontKey, duration, delay);
+      this.playKarplusNote(freq, soundfontKey, duration, delay, targetBus);
       // Trigger background soundfont load for future plucks
       this.initSoundFont();
     }
   }
 
-  /**
-   * Rich Acoustic Piano Synthesis
-   */
-  public playPianoNote(noteName: string, octave: number = 4, duration: number = 1.8, delay: number = 0) {
-    if (this.isMuted) return;
-    this.initContext();
-    if (!this.ctx || !this.masterGain) return;
-
-    const freq = this.noteToFreq(noteName, octave);
-    const startTime = this.ctx.currentTime + delay;
-
-    // 1. Piano hammer felt impact knock
-    const hammerOsc = this.ctx.createOscillator();
-    const hammerGain = this.ctx.createGain();
-    hammerOsc.type = 'sine';
-    hammerOsc.frequency.setValueAtTime(Math.min(250, freq * 0.8), startTime);
-    hammerOsc.frequency.exponentialRampToValueAtTime(60, startTime + 0.03);
-
-    hammerGain.gain.setValueAtTime(0.18, startTime);
-    hammerGain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.035);
-
-    hammerOsc.connect(hammerGain);
-    hammerGain.connect(this.masterGain);
-    hammerOsc.start(startTime);
-    hammerOsc.stop(startTime + 0.04);
-
-    // 2. Unison strings: 2 oscillators slightly detuned (±1.8 cents) for natural chorusing
-    const oscMain = this.ctx.createOscillator();
-    const oscUnison = this.ctx.createOscillator();
-    const oscHarmonic = this.ctx.createOscillator();
-
-    const pianoFilter = this.ctx.createBiquadFilter();
-    const pianoGain = this.ctx.createGain();
-
-    oscMain.type = 'triangle';
-    oscMain.frequency.setValueAtTime(freq, startTime);
-
-    oscUnison.type = 'sine';
-    oscUnison.frequency.setValueAtTime(freq * Math.pow(2, 1.8 / 1200), startTime);
-
-    // Subtle 2nd harmonic chime (felt hammer resonance)
-    oscHarmonic.type = 'sine';
-    oscHarmonic.frequency.setValueAtTime(freq * 2, startTime);
-
-    pianoFilter.type = 'lowpass';
-    const initialCutoff = Math.min(3800, freq * 6);
-    pianoFilter.frequency.setValueAtTime(initialCutoff, startTime);
-    pianoFilter.frequency.exponentialRampToValueAtTime(Math.max(500, freq * 2), startTime + 0.25);
-    pianoFilter.frequency.exponentialRampToValueAtTime(Math.max(250, freq * 1.1), startTime + duration);
-    pianoFilter.Q.setValueAtTime(1.2, startTime);
-
-    pianoGain.gain.setValueAtTime(0.0001, startTime);
-    pianoGain.gain.linearRampToValueAtTime(0.40, startTime + 0.012);
-    pianoGain.gain.exponentialRampToValueAtTime(0.24, startTime + 0.22);
-    pianoGain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
-
-    const gainMain = this.ctx.createGain();
-    gainMain.gain.value = 0.55;
-    const gainUnison = this.ctx.createGain();
-    gainUnison.gain.value = 0.35;
-    const gainHarmonic = this.ctx.createGain();
-    gainHarmonic.gain.value = 0.12;
-
-    oscMain.connect(gainMain);
-    oscUnison.connect(gainUnison);
-    oscHarmonic.connect(gainHarmonic);
-
-    gainMain.connect(pianoFilter);
-    gainUnison.connect(pianoFilter);
-    gainHarmonic.connect(pianoFilter);
-
-    pianoFilter.connect(pianoGain);
-    pianoGain.connect(this.masterGain);
-
-    oscMain.start(startTime);
-    oscUnison.start(startTime);
-    oscHarmonic.start(startTime);
-
-    oscMain.stop(startTime + duration + 0.05);
-    oscUnison.stop(startTime + duration + 0.05);
-    oscHarmonic.stop(startTime + duration + 0.05);
+  // Play guitar note
+  public playNote(
+    noteName: string,
+    octave: number = 4,
+    duration: number = 1.6,
+    delay: number = 0,
+    _instrument: InstrumentType = 'guitar',
+    targetBus?: AudioNode
+  ) {
+    this.playGuitarNote(noteName, octave, duration, delay, targetBus);
   }
 
-  // Play note with selectable instrument (defaults to piano)
-  public playNote(noteName: string, octave: number = 4, duration: number = 1.6, delay: number = 0, instrument: InstrumentType = 'piano') {
-    if (instrument === 'guitar') {
-      this.playGuitarNote(noteName, octave, duration, delay);
-    } else {
-      this.playPianoNote(noteName, octave, duration, delay);
+  // Cleanly stop/dampen any currently ringing chord bus without affecting metronome or solo plucks
+  public stopActiveChord() {
+    if (!this.ctx || !this.masterGain || !this.chordBusGain) return;
+    const now = this.ctx.currentTime;
+    const oldBus = this.chordBusGain;
+    try {
+      oldBus.gain.cancelScheduledValues(now);
+      oldBus.gain.setValueAtTime(oldBus.gain.value, now);
+      oldBus.gain.exponentialRampToValueAtTime(0.0001, now + 0.04);
+      setTimeout(() => {
+        try {
+          oldBus.disconnect();
+        } catch {
+          // ignore disconnect cleanup
+        }
+      }, 70);
+    } catch {
+      // ignore gain automation errors
     }
+
+    const freshBus = this.ctx.createGain();
+    freshBus.gain.setValueAtTime(1, now);
+    freshBus.connect(this.masterGain);
+    this.chordBusGain = freshBus;
   }
 
   // Play a full chord with natural instrument strumming / striking
   public playChord(root: string, intervals: number[], octave: number = 3, strum: boolean = true, instrument: InstrumentType = 'guitar', bass?: string) {
+    this.initContext();
+    if (!this.ctx) return;
+
+    // Dampen previous chord voice smoothly before starting new chord
+    this.stopActiveChord();
+    const targetBus = this.chordBusGain || undefined;
+
     const flatToSharp: Record<string, string> = {
       'DB': 'C#',
       'EB': 'D#',
@@ -544,23 +524,23 @@ class AudioEngine {
       const normalizedBass = flatToSharp[baseBass] || baseBass;
 
       // Play slash bass note at lower octave first
-      this.playNote(normalizedBass, octave - 1, 2.2, 0, instrument);
+      this.playNote(normalizedBass, octave - 1, 2.8, 0, instrument, targetBus);
 
       intervals.forEach((interval, index) => {
         const semitoneIndex = (rootIndex + interval) % 12;
         const noteName = noteMapList[semitoneIndex];
         const noteOctave = octave + Math.floor((rootIndex + interval) / 12);
-        const delay = strum ? (index + 1) * (instrument === 'guitar' ? 0.032 : 0.012) : 0;
-        this.playNote(noteName, noteOctave, 2.2, delay, instrument);
+        const delay = strum ? (index + 1) * 0.032 : 0;
+        this.playNote(noteName, noteOctave, 2.8, delay, instrument, targetBus);
       });
     } else {
       intervals.forEach((interval, index) => {
         const semitoneIndex = (rootIndex + interval) % 12;
         const noteName = noteMapList[semitoneIndex];
         const noteOctave = octave + Math.floor((rootIndex + interval) / 12);
-        // Guitar has a natural strum delay (32ms per string); piano has subtle human touch (12ms)
-        const delay = strum ? index * (instrument === 'guitar' ? 0.032 : 0.012) : 0;
-        this.playNote(noteName, noteOctave, 2.2, delay, instrument);
+        // Guitar natural strum delay (32ms per string)
+        const delay = strum ? index * 0.032 : 0;
+        this.playNote(noteName, noteOctave, 2.8, delay, instrument, targetBus);
       });
     }
   }

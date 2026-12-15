@@ -8,6 +8,8 @@ import { GuitarFretboardDiagram } from './GuitarFretboardDiagram';
 import { LabDrawerSidebar, LabDesktopSidebar, LabFeature } from './LabDrawerSidebar';
 import { ScaleView } from './ScaleView';
 import { CustomDrumBuilderView } from './CustomDrumBuilderView';
+import { ChordProgressionView } from './ChordProgressionView';
+import { JammingView } from './JammingView';
 import { getLabSessionState, updateLabSessionState } from '../../utils/labSessionState';
 
 // Categories of Chord Extensions / Qualities
@@ -76,12 +78,29 @@ const CHORD_TYPE_CATEGORIES: ChordTypeCategory[] = [
   },
 ];
 
-export const LabView: React.FC = () => {
+interface LabViewProps {
+  activeFeature: LabFeature;
+  progressionSubView: 'list' | 'editor';
+  progressionId?: string | null;
+  onSelectFeature: (feat: LabFeature) => void;
+  onOpenProgressionEditor: (progId?: string | null) => void;
+  onBackFromProgressionEditor: () => void;
+  onBackFromJamming: () => void;
+}
+
+export const LabView: React.FC<LabViewProps> = ({
+  activeFeature,
+  progressionSubView,
+  progressionId,
+  onSelectFeature,
+  onOpenProgressionEditor,
+  onBackFromProgressionEditor,
+  onBackFromJamming,
+}) => {
   const initialSession = getLabSessionState();
 
   // Navigation & Drawer state
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-  const [activeFeature, setActiveFeature] = useState<LabFeature>(initialSession.activeFeature);
 
   // Chord Formula state (persisted for current app session, resets to C Major on cold start)
   const [rootNote, setRootNote] = useState<string>(initialSession.chordRootNote);
@@ -96,8 +115,8 @@ export const LabView: React.FC = () => {
   });
 
   const handleSelectFeature = (feat: LabFeature) => {
-    setActiveFeature(feat);
     updateLabSessionState({ activeFeature: feat });
+    onSelectFeature(feat);
   };
 
   const handleRootChange = (note: string) => {
@@ -171,6 +190,21 @@ export const LabView: React.FC = () => {
       <div className="flex-1 min-w-0 w-full">
         {activeFeature === 'scales' ? (
           <ScaleView onOpenSidebar={() => setIsSidebarOpen(true)} />
+        ) : activeFeature === 'progressions' ? (
+          <ChordProgressionView
+            subView={progressionSubView}
+            routeProgressionId={progressionId}
+            onOpenEditor={onOpenProgressionEditor}
+            onBackToList={onBackFromProgressionEditor}
+            onOpenSidebar={() => setIsSidebarOpen(true)}
+            onNavigateToJamming={() => handleSelectFeature('jamming')}
+          />
+        ) : activeFeature === 'jamming' ? (
+          <JammingView
+            onOpenSidebar={() => setIsSidebarOpen(true)}
+            onBack={onBackFromJamming}
+            onNavigateToProgressions={() => onOpenProgressionEditor(getLabSessionState().progLoadedId)}
+          />
         ) : activeFeature === 'backing-track' ? (
           <div className="w-full space-y-4">
             {/* Header Tab Lab */}

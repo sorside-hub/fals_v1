@@ -58,9 +58,24 @@ CREATE TABLE IF NOT EXISTS public.bars (
   created_at BIGINT NOT NULL
 );
 
+-- 2B. Tabel Progresi Akor (Latihan Melodi & Rangkaian Progresi Kustom)
+CREATE TABLE IF NOT EXISTS public.progressions (
+  id TEXT PRIMARY KEY,
+  user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE NOT NULL,
+  title TEXT NOT NULL,
+  root_note TEXT NOT NULL DEFAULT 'C',
+  scale_id TEXT NOT NULL DEFAULT 'diatonic-major',
+  bpm INTEGER NOT NULL DEFAULT 80,
+  instrument TEXT NOT NULL DEFAULT 'guitar',
+  bars JSONB NOT NULL DEFAULT '[]'::jsonb,
+  created_at BIGINT NOT NULL,
+  updated_at BIGINT NOT NULL
+);
+
 -- 3. Aktifkan Row Level Security (RLS) untuk Isolasi Privasi Total
 ALTER TABLE public.songs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.bars ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.progressions ENABLE ROW LEVEL SECURITY;
 
 -- 4. Kebijakan Keamanan RLS untuk Lagu (Hanya pemilik yang bisa akses)
 DROP POLICY IF EXISTS "Users can manage their own songs" ON public.songs;
@@ -75,6 +90,15 @@ WITH CHECK (auth.uid() = user_id);
 DROP POLICY IF EXISTS "Users can manage their own bars" ON public.bars;
 CREATE POLICY "Users can manage their own bars"
 ON public.bars
+FOR ALL
+TO authenticated
+USING (auth.uid() = user_id)
+WITH CHECK (auth.uid() = user_id);
+
+-- 5B. Kebijakan Keamanan RLS untuk Progresi Akor (Hanya pemilik yang bisa akses)
+DROP POLICY IF EXISTS "Users can manage their own progressions" ON public.progressions;
+CREATE POLICY "Users can manage their own progressions"
+ON public.progressions
 FOR ALL
 TO authenticated
 USING (auth.uid() = user_id)
@@ -205,7 +229,7 @@ export const HiddenSettingsView: React.FC<HiddenSettingsViewProps> = ({ onBack }
       setTestResult({
         status: 'success',
         message: 'Koneksi Berhasil! Database & Storage Siap Digunakan.',
-        details: 'Tabel songs, bars, dan bucket audio_memos sudah aktif dengan keamanan RLS.',
+        details: 'Tabel songs, bars, progressions, dan bucket audio_memos sudah aktif dengan keamanan RLS.',
       });
     } catch (err: any) {
       setTestResult({
@@ -223,10 +247,10 @@ export const HiddenSettingsView: React.FC<HiddenSettingsViewProps> = ({ onBack }
         <div className="flex items-center gap-3">
           <button
             onClick={onBack}
-            className="p-1.5 text-[#78716C] hover:text-[#1C1917] hover:bg-[#F5F4EE] rounded-xl transition cursor-pointer"
+            className="hidden md:flex w-9 h-9 shrink-0 items-center justify-center rounded-lg border border-[#E5E4DE] bg-[#FFFFFF] hover:bg-[#F5F4EE] text-[#1C1917] transition cursor-pointer shadow-2xs"
             title="Kembali ke Studio"
           >
-            <ArrowLeft className="w-5 h-5" />
+            <ArrowLeft className="w-4 h-4 text-[#57534E]" />
           </button>
           <div>
             <div className="flex items-center gap-2">
