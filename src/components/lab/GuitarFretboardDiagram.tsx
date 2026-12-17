@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { ChordShapeVoicing } from '../../utils/guitarChordVoicings';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { ChordShapeVoicing, VoicingStyle } from '../../utils/guitarChordVoicings';
 import { GUITAR_STRINGS } from '../../data/constants';
 import { getGuitarFretNote } from '../../utils/musicTheory';
 import { Volume2, Play, ChevronLeft, ChevronRight, X } from 'lucide-react';
@@ -10,6 +10,7 @@ interface GuitarFretboardDiagramProps {
   chordName: string;
   displayName: string;
   formulaNames: string;
+  feeling?: string;
   notes: string[];
   shapes: ChordShapeVoicing[];
   onPlayFullChord?: () => void;
@@ -18,10 +19,37 @@ interface GuitarFretboardDiagramProps {
   onShapeIndexChange?: (index: number) => void;
 }
 
+const VOICING_STYLE_META: Record<
+  VoicingStyle,
+  { label: string; shortLabel: string; badgeClass: string }
+> = {
+  standard: {
+    label: 'Standar / CAGED',
+    shortLabel: 'Standar',
+    badgeClass: 'bg-[#FAF9F5] border-[#E5E4DE] text-[#57534E]',
+  },
+  'open-ambient': {
+    label: 'Open-String',
+    shortLabel: 'Open-String',
+    badgeClass: 'bg-[#FFFBEB] border-[#FDE68A] text-[#B45309]',
+  },
+  'shell-drop2': {
+    label: 'Shell / Drop-2',
+    shortLabel: 'Shell / Drop-2',
+    badgeClass: 'bg-[#F5F4EE] border-[#D6D3D1] text-[#1C1917]',
+  },
+  slash: {
+    label: 'Slash / Inversi',
+    shortLabel: 'Slash Bass',
+    badgeClass: 'bg-[#FFFBEB] border-[#F59E0B]/40 text-[#B45309]',
+  },
+};
+
 export const GuitarFretboardDiagram: React.FC<GuitarFretboardDiagramProps> = ({
   chordName,
   displayName,
   formulaNames,
+  feeling,
   notes,
   shapes,
   onPlayFullChord,
@@ -29,6 +57,7 @@ export const GuitarFretboardDiagram: React.FC<GuitarFretboardDiagramProps> = ({
   initialShapeIndex = 0,
   onShapeIndexChange,
 }) => {
+  const [selectedStyle, setSelectedStyle] = useState<'all' | VoicingStyle>('all');
   const [selectedShapeIndex, setSelectedShapeIndex] = useState(initialShapeIndex);
   const [displayLabelMode, setDisplayLabelMode] = useState<'note' | 'degree'>(
     getLabSessionState().chordDisplayLabelMode
@@ -47,6 +76,7 @@ export const GuitarFretboardDiagram: React.FC<GuitarFretboardDiagramProps> = ({
     clearPlayTimeouts();
     if (prevChordNameRef.current !== chordName) {
       prevChordNameRef.current = chordName;
+      setSelectedStyle('all');
       setSelectedShapeIndex(0);
       onShapeIndexChange?.(0);
     }
@@ -58,12 +88,56 @@ export const GuitarFretboardDiagram: React.FC<GuitarFretboardDiagramProps> = ({
     };
   }, []);
 
-  const safeShapeIndex = shapes.length > 0 ? Math.min(selectedShapeIndex, shapes.length - 1) : 0;
-  const currentShape: ChordShapeVoicing | undefined = shapes[safeShapeIndex];
+  const availableStyleFilters = useMemo(() => {
+    const counts: Partial<Record<VoicingStyle, number>> = {};
+    shapes.forEach((s) => {
+      const style = s.voicingStyle || 'standard';
+      counts[style] = (counts[style] || 0) + 1;
+    });
+
+    const orderedStyles: VoicingStyle[] = ['standard', 'open-ambient', 'shell-drop2', 'slash'];
+    return orderedStyles
+      .filter((st) => (counts[st] || 0) > 0)
+      .map((st) => ({
+        style: st,
+        count: counts[st] || 0,
+        label: VOICING_STYLE_META[st].shortLabel,
+      }));
+  }, [shapes]);
+
+  const filteredShapes = useMemo(() => {
+    if (selectedStyle === 'all') return shapes;
+    const matches = shapes.filter((s) => (s.voicingStyle || 'standard') === selectedStyle);
+    return matches.length > 0 ? matches : shapes;
+  }, [shapes, selectedStyle]);
+
+  const safeShapeIndex =
+    filteredShapes.length > 0 ? Math.min(selectedShapeIndex, filteredShapes.length - 1) : 0;
+  const currentShape: ChordShapeVoicing | undefined = filteredShapes[safeShapeIndex];
 
   const updateShapeIndex = (newIndex: number) => {
     setSelectedShapeIndex(newIndex);
-    onShapeIndexChange?.(newIndex);
+    const targetShape = filteredShapes[newIndex];
+    if (targetShape) {
+      const globalIdx = shapes.findIndex((s) => s.id === targetShape.id);
+      if (globalIdx >= 0) {
+        onShapeIndexChange?.(globalIdx);
+      }
+    }
+  };
+
+  const handleStyleSelect = (style: 'all' | VoicingStyle) => {
+    clearPlayTimeouts();
+    setSelectedStyle(style);
+    setSelectedShapeIndex(0);
+    if (style === 'all') {
+      onShapeIndexChange?.(0);
+    } else {
+      const firstMatchIdx = shapes.findIndex((s) => (s.voicingStyle || 'standard') === style);
+      if (firstMatchIdx >= 0) {
+        onShapeIndexChange?.(firstMatchIdx);
+      }
+    }
   };
 
   const handleDisplayLabelModeChange = (mode: 'note' | 'degree') => {
@@ -178,8 +252,11 @@ export const GuitarFretboardDiagram: React.FC<GuitarFretboardDiagramProps> = ({
     return padY + fretIndex * fretSpacing;
   };
 
+  const activeStyleKey: VoicingStyle = currentShape.voicingStyle || 'standard';
+  const activeStyleMeta = VOICING_STYLE_META[activeStyleKey];
+
   return (
-    <div className="w-full bg-[#FFFFFF] border border-[#E5E4DE] rounded-2xl p-4 sm:p-5 shadow-2xs space-y-4">
+    <div className="w-full bg-[#FFFFFF] border border-[#E5E4DE] rounded-2xl p-4 sm:p-5 shadow-2xs space-y-3.5">
       {/* Header: Chord Identity & Metadata */}
       <div className="space-y-2.5">
         <div className="flex items-center justify-between gap-2.5 min-w-0">
@@ -237,24 +314,74 @@ export const GuitarFretboardDiagram: React.FC<GuitarFretboardDiagramProps> = ({
           </div>
         </div>
 
-        {/* Compact Metadata Row: Nada & Formula (2 Clean Balanced Lines) */}
+        {/* Compact Metadata Row: Nada, Rumus, & Vibe */}
         <div className="flex flex-col items-center justify-center gap-0.5 text-[10.5px] font-mono py-2 border-y border-[#F0EFEA] text-center">
-          <div>
-            <span className="text-[#78716C]">Nada:</span>{' '}
-            <span className="font-bold text-[#1C1917]">{notes.join(' - ')}</span>
+          <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-0.5">
+            <div>
+              <span className="text-[#78716C]">Nada:</span>{' '}
+              <span className="font-bold text-[#1C1917]">{notes.join(' - ')}</span>
+            </div>
+            <div>
+              <span className="text-[#78716C]">Rumus:</span>{' '}
+              <span className="font-semibold text-[#44403C]">{formulaNames}</span>
+            </div>
           </div>
-          <div>
-            <span className="text-[#78716C]">Rumus:</span>{' '}
-            <span className="font-semibold text-[#44403C]">{formulaNames}</span>
-          </div>
+          {feeling && (
+            <div className="text-[10px] font-sans text-[#78716C] italic line-clamp-1 max-w-md">
+              {feeling}
+            </div>
+          )}
         </div>
       </div>
 
-      {/* Voicing Counter Indicator */}
-      <div className="flex items-center justify-center -mb-1">
-        <span className="px-2.5 py-0.5 rounded-md bg-[#FAF9F5] border border-[#E5E4DE] text-[11px] font-mono font-bold text-[#1C1917] shadow-2xs">
-          {safeShapeIndex + 1}/{shapes.length}
-        </span>
+      {/* Voicing Style Filter Chips (shown when chord has multiple voicing styles) */}
+      {availableStyleFilters.length > 1 && (
+        <div className="flex items-center justify-start sm:justify-center gap-1 overflow-x-auto scrollbar-none pb-0.5">
+          <button
+            type="button"
+            onClick={() => handleStyleSelect('all')}
+            className={`px-2.5 py-1 rounded-xl text-[10.5px] font-mono font-bold transition cursor-pointer shrink-0 ${
+              selectedStyle === 'all'
+                ? 'bg-[#1C1917] text-[#FAF9F5] shadow-2xs'
+                : 'bg-[#FAF9F5] hover:bg-[#F5F4EE] text-[#78716C] border border-[#E5E4DE]'
+            }`}
+          >
+            Semua ({shapes.length})
+          </button>
+          {availableStyleFilters.map((item) => (
+            <button
+              key={item.style}
+              type="button"
+              onClick={() => handleStyleSelect(item.style)}
+              className={`px-2.5 py-1 rounded-xl text-[10.5px] font-mono font-bold transition cursor-pointer shrink-0 ${
+                selectedStyle === item.style
+                  ? 'bg-[#1C1917] text-[#FAF9F5] shadow-2xs'
+                  : 'bg-[#FAF9F5] hover:bg-[#F5F4EE] text-[#78716C] border border-[#E5E4DE]'
+              }`}
+            >
+              {item.label} ({item.count})
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* Voicing Counter + Active Style Badge */}
+      <div className="flex flex-col items-center justify-center gap-1 -mb-1">
+        <div className="flex items-center justify-center gap-1.5">
+          <span className="px-2.5 py-0.5 rounded-md bg-[#FAF9F5] border border-[#E5E4DE] text-[11px] font-mono font-bold text-[#1C1917] shadow-2xs tabular-nums">
+            {safeShapeIndex + 1}/{filteredShapes.length}
+          </span>
+          <span
+            className={`px-2 py-0.5 rounded-md border text-[10px] font-mono font-bold ${activeStyleMeta.badgeClass}`}
+          >
+            {activeStyleMeta.shortLabel}
+          </span>
+        </div>
+        {currentShape.description && (
+          <p className="text-[10.5px] text-[#78716C] text-center max-w-xs leading-snug">
+            {currentShape.description}
+          </p>
+        )}
       </div>
 
       {/* Diagram with Left & Right Voicing Nav Buttons: < diagram > */}
@@ -262,10 +389,10 @@ export const GuitarFretboardDiagram: React.FC<GuitarFretboardDiagramProps> = ({
         {/* Tombol Sebelumnya (<) */}
         <button
           type="button"
-          disabled={shapes.length <= 1}
+          disabled={filteredShapes.length <= 1}
           onClick={() => {
             clearPlayTimeouts();
-            const nextIdx = safeShapeIndex > 0 ? safeShapeIndex - 1 : shapes.length - 1;
+            const nextIdx = safeShapeIndex > 0 ? safeShapeIndex - 1 : filteredShapes.length - 1;
             updateShapeIndex(nextIdx);
           }}
           className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-[#FAF9F5] hover:bg-[#F5F4EE] active:scale-95 disabled:opacity-25 disabled:pointer-events-none border border-[#E5E4DE] flex items-center justify-center text-[#1C1917] cursor-pointer shadow-2xs shrink-0 transition"
@@ -485,10 +612,10 @@ export const GuitarFretboardDiagram: React.FC<GuitarFretboardDiagramProps> = ({
         {/* Tombol Berikutnya (>) */}
         <button
           type="button"
-          disabled={shapes.length <= 1}
+          disabled={filteredShapes.length <= 1}
           onClick={() => {
             clearPlayTimeouts();
-            const nextIdx = safeShapeIndex < shapes.length - 1 ? safeShapeIndex + 1 : 0;
+            const nextIdx = safeShapeIndex < filteredShapes.length - 1 ? safeShapeIndex + 1 : 0;
             updateShapeIndex(nextIdx);
           }}
           className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-[#FAF9F5] hover:bg-[#F5F4EE] active:scale-95 disabled:opacity-25 disabled:pointer-events-none border border-[#E5E4DE] flex items-center justify-center text-[#1C1917] cursor-pointer shadow-2xs shrink-0 transition"

@@ -12,6 +12,7 @@ import { ChordProgressionView } from './ChordProgressionView';
 import { JammingView } from './JammingView';
 import { getLabSessionState, updateLabSessionState } from '../../utils/labSessionState';
 import { CHORD_TYPE_CATEGORIES } from '../../data/chordFormulas';
+import { CHROMATIC_NOTES } from '../../data/constants';
 
 interface LabViewProps {
   activeFeature: LabFeature;
@@ -105,6 +106,45 @@ export const LabView: React.FC<LabViewProps> = ({
       parsedChord.intervals,
       parsedChord.bass
     );
+  }, [parsedChord]);
+
+  // Quick slash inversion options derived from active chord tones (3rd, 5th, 7th/6th)
+  const quickInversions = useMemo(() => {
+    if (!parsedChord.isValid || !parsedChord.root || parsedChord.type === 'power5') {
+      return [];
+    }
+    const rootIdx = CHROMATIC_NOTES.indexOf(parsedChord.root);
+    if (rootIdx === -1) return [];
+
+    const degreeNames: Record<number, string> = {
+      1: 'b9',
+      2: parsedChord.intervals.includes(14) ? '9' : '2',
+      3: parsedChord.intervals.includes(15) ? '#9' : 'b3',
+      4: '3',
+      5: parsedChord.intervals.includes(17) ? '11' : '4',
+      6: parsedChord.intervals.includes(18) ? '#11' : 'b5',
+      7: '5',
+      8: parsedChord.intervals.includes(20) ? 'b13' : '#5',
+      9: parsedChord.intervals.includes(21) ? '13' : '6',
+      10: 'b7',
+      11: '7',
+    };
+
+    const items: { note: string; degree: string }[] = [];
+    const seenNotes = new Set<string>([parsedChord.root]);
+
+    for (const iv of parsedChord.intervals) {
+      const mod = ((iv % 12) + 12) % 12;
+      if (mod === 0) continue;
+      const note = CHROMATIC_NOTES[(rootIdx + mod) % 12];
+      if (!seenNotes.has(note)) {
+        seenNotes.add(note);
+        items.push({ note, degree: degreeNames[mod] || `${mod}` });
+        if (items.length >= 3) break;
+      }
+    }
+
+    return items;
   }, [parsedChord]);
 
   const handlePlayChord = () => {
@@ -225,6 +265,47 @@ export const LabView: React.FC<LabViewProps> = ({
                   </div>
                 </div>
 
+                {/* Quick Slash / Inversi Chips */}
+                {quickInversions.length > 0 && (
+                  <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none pb-0.5">
+                    <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#78716C] shrink-0">
+                      Inversi:
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleBassChange('')}
+                      className={`px-2 py-0.5 rounded-lg text-[10.5px] font-mono transition cursor-pointer shrink-0 ${
+                        !bassNote
+                          ? 'bg-[#1C1917] text-[#FAF9F5] font-bold'
+                          : 'bg-[#FAF9F5] hover:bg-[#F5F4EE] text-[#78716C] border border-[#E5E4DE]'
+                      }`}
+                    >
+                      Standar
+                    </button>
+                    {quickInversions.map((inv) => {
+                      const isActive = bassNote === inv.note;
+                      return (
+                        <button
+                          key={inv.note}
+                          type="button"
+                          onClick={() => handleBassChange(isActive ? '' : inv.note)}
+                          className={`px-2 py-0.5 rounded-lg text-[10.5px] font-mono transition cursor-pointer shrink-0 ${
+                            isActive
+                              ? 'bg-[#D97706] text-[#FAF9F5] font-black shadow-2xs'
+                              : 'bg-[#FAF9F5] hover:bg-[#F5F4EE] text-[#1C1917] border border-[#E5E4DE] font-semibold'
+                          }`}
+                          title={`Inversi bass ${inv.note} (${inv.degree})`}
+                        >
+                          /{inv.note}{' '}
+                          <span className={isActive ? 'text-[#FAF9F5]/80' : 'text-[#78716C]'}>
+                            ({inv.degree})
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
                 {/* Variasi Akor Selector */}
                 <div className="pt-2.5 border-t border-[#F0EFEA] space-y-2">
                   <span className="block text-[10.5px] font-mono font-bold uppercase tracking-wider text-[#78716C]">
@@ -320,6 +401,7 @@ export const LabView: React.FC<LabViewProps> = ({
                   chordName={fullChordSymbol}
                   displayName={parsedChord.displayName}
                   formulaNames={parsedChord.formulaNames}
+                  feeling={parsedChord.feeling}
                   notes={parsedChord.notes}
                   shapes={guitarShapes}
                   onPlayFullChord={handlePlayChord}

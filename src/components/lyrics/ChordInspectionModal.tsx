@@ -75,6 +75,7 @@ export const ChordInspectionModal: React.FC<ChordInspectionModalProps> = ({
             chordName={parsed.rawSymbol}
             displayName={parsed.displayName}
             formulaNames={parsed.formulaNames}
+            feeling={parsed.feeling}
             notes={parsed.notes}
             shapes={fullShapes}
             onClose={onClose}

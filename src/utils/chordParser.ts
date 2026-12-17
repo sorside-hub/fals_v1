@@ -29,8 +29,10 @@ function resolveFormulaKey(rawSuffix: string): string | null {
   // Case-sensitive checks first
   if (s === '' || s === 'M' || s === 'Maj' || s === 'maj') return 'major';
   if (s === 'M7' || s === 'Maj7') return 'maj7';
+  if (s === 'M7#11' || s === 'Maj7#11') return 'maj7sharp11';
   if (s === 'M9' || s === 'Maj9') return 'maj9';
   if (s === 'M6' || s === 'Maj6') return 'maj6';
+  if (s === 'M6/9' || s === 'Maj6/9') return 'maj69';
   if (s === 'mM7' || s === 'm(M7)' || s === 'm(maj7)') return 'mmaj7';
 
   const lower = s.toLowerCase();
@@ -47,6 +49,11 @@ function resolveFormulaKey(rawSuffix: string): string | null {
     case 'm/maj7':
     case 'min(maj7)':
       return 'mmaj7';
+    case 'maj7#11':
+    case 'maj7(#11)':
+    case 'maj9#11':
+    case 'maj7b5':
+      return 'maj7sharp11';
     case 'maj7':
     case 'major7':
       return 'maj7';
@@ -58,6 +65,14 @@ function resolveFormulaKey(rawSuffix: string): string | null {
     case 'min9':
     case '-9':
       return 'm9';
+    case 'm11':
+    case 'min11':
+    case '-11':
+      return 'm11';
+    case 'm13':
+    case 'min13':
+    case '-13':
+      return 'm13';
     case 'maj9':
     case 'major9':
       return 'maj9';
@@ -67,6 +82,22 @@ function resolveFormulaKey(rawSuffix: string): string | null {
     case '11':
     case 'dom11':
       return 'dom11';
+    case '13':
+    case 'dom13':
+      return 'dom13';
+    case '7#9':
+    case '7(#9)':
+    case '7+9':
+      return '7#9';
+    case '7b9':
+    case '7(b9)':
+    case '7-9':
+      return '7b9';
+    case '7b13':
+    case '7(b13)':
+    case '7-13':
+    case '7#5':
+      return '7b13';
     case '7sus4':
     case '7sus':
       return '7sus4';
@@ -78,10 +109,21 @@ function resolveFormulaKey(rawSuffix: string): string | null {
     case 'sus4':
     case 'sus':
       return 'sus4';
+    case 'madd9':
+    case 'm(add9)':
+    case 'minadd9':
+    case 'min(add9)':
+    case 'madd2':
+      return 'madd9';
     case 'add9':
     case 'add2':
     case '2':
       return 'add9';
+    case '6/9':
+    case '69':
+    case 'maj6/9':
+    case 'maj69':
+      return 'maj69';
     case '6':
     case 'maj6':
       return 'maj6';
@@ -104,7 +146,6 @@ function resolveFormulaKey(rawSuffix: string): string | null {
       return 'dim';
     case 'aug7':
     case '+7':
-    case '7#5':
       return 'aug7';
     case 'aug':
     case '+':
@@ -118,7 +159,7 @@ function resolveFormulaKey(rawSuffix: string): string | null {
 }
 
 /**
- * Strictly parses a chord symbol (e.g. "C", "Am", "F#m7", "Cmaj7", "C/G", "D/F#").
+ * Strictly parses a chord symbol (e.g. "C", "Am", "F#m7", "Cmaj7", "C6/9", "C/G", "D/F#").
  * Returns null if the symbol is not a valid chord (NO silent fallback).
  */
 export function tryParseChordSymbol(symbol: string): ParsedChord | null {
@@ -129,11 +170,15 @@ export function tryParseChordSymbol(symbol: string): ParsedChord | null {
   // Never treat song section tags as chords
   if (SECTION_KEYWORDS.test(clean)) return null;
 
+  // Protect '6/9' token before splitting optional slash bass (e.g., C6/9 or C6/9/G)
+  const PROTECTED_69 = '__6_9__';
+  const masked = clean.replace(/6\/9/gi, PROTECTED_69);
+
   // Handle slash chords strictly (must have at most one '/')
-  const parts = clean.split('/');
+  const parts = masked.split('/');
   if (parts.length > 2) return null;
 
-  const mainPart = parts[0].trim();
+  const mainPart = parts[0].replace(PROTECTED_69, '6/9').trim();
   const hasSlash = parts.length === 2;
   const rawBass = hasSlash ? parts[1].trim() : null;
 

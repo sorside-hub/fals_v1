@@ -129,6 +129,78 @@ export const CHORD_FORMULAS: Record<string, ChordFormula> = {
     feeling: 'Bossa nova, jazz klasik, misterius manis',
     example: 'Am6 = A - C - E - F#'
   },
+  madd9: {
+    name: 'Minor Add 9',
+    symbol: 'madd9',
+    intervals: [0, 3, 7, 14],
+    formulaNames: '1 - b3 - 5 - 9',
+    feeling: 'Emosional dalam, melankolis manis, khas ballad/midwest emo',
+    example: 'Amadd9 = A - C - E - B'
+  },
+  m11: {
+    name: 'Minor 11',
+    symbol: 'm11',
+    intervals: [0, 3, 7, 10, 14, 17],
+    formulaNames: '1 - b3 - 5 - b7 - 9 - 11',
+    feeling: 'Airy, R&B modern, neo-soul, lapang tanpa kesan berat',
+    example: 'Am11 = A - C - E - G - B - D'
+  },
+  maj69: {
+    name: 'Major 6/9',
+    symbol: '6/9',
+    intervals: [0, 4, 7, 9, 14],
+    formulaNames: '1 - 3 - 5 - 6 - 9',
+    feeling: 'Hangat berkelas, bossa nova, jazz manis, ending akor cantik',
+    example: 'C6/9 = C - E - G - A - D'
+  },
+  maj7sharp11: {
+    name: 'Major 7 #11 (Lydian)',
+    symbol: 'maj7#11',
+    intervals: [0, 4, 7, 11, 18],
+    formulaNames: '1 - 3 - 5 - 7 - #11',
+    feeling: 'Dreamy Lydian, sinematik, melayang cerah (city pop/film)',
+    example: 'Fmaj7#11 = F - A - C - E - B'
+  },
+  dom13: {
+    name: 'Dominant 13',
+    symbol: '13',
+    intervals: [0, 4, 7, 10, 14, 21],
+    formulaNames: '1 - 3 - 5 - b7 - 9 - 13',
+    feeling: 'Groove funk/soul tebal, jazz turnaround yang kaya',
+    example: 'G13 = G - B - D - F - A - E'
+  },
+  m13: {
+    name: 'Minor 13',
+    symbol: 'm13',
+    intervals: [0, 3, 7, 10, 14, 21],
+    formulaNames: '1 - b3 - 5 - b7 - 9 - 13',
+    feeling: 'Dorian neo-soul, smooth jazz elegan, groove halus',
+    example: 'Am13 = A - C - E - G - B - F#'
+  },
+  '7#9': {
+    name: 'Dominant 7 #9 (Hendrix)',
+    symbol: '7#9',
+    intervals: [0, 4, 7, 10, 15],
+    formulaNames: '1 - 3 - 5 - b7 - #9',
+    feeling: 'Hendrix chord! Blues-rock garang, funk gritty, psychedelic',
+    example: 'E7#9 = E - G# - B - D - G'
+  },
+  '7b9': {
+    name: 'Dominant 7 b9',
+    symbol: '7b9',
+    intervals: [0, 4, 7, 10, 13],
+    formulaNames: '1 - 3 - 5 - b7 - b9',
+    feeling: 'Tegangan jazz & flamenco tajam yang narik kuat ke akor minor',
+    example: 'E7b9 = E - G# - B - D - F'
+  },
+  '7b13': {
+    name: 'Dominant 7 b13',
+    symbol: '7b13',
+    intervals: [0, 4, 7, 10, 20],
+    formulaNames: '1 - 3 - 5 - b7 - b13',
+    feeling: 'Altered soul/R&B turnaround manis yang penuh ketegangan',
+    example: 'G7b13 = G - B - D - F - Eb'
+  },
   dim: {
     name: 'Diminished',
     symbol: 'dim',
@@ -210,15 +282,17 @@ export const CHORD_TYPE_CATEGORIES: ChordTypeCategory[] = [
     ],
   },
   {
-    category: 'Suspended & Add',
-    shortLabel: 'Sus/Add',
+    category: 'Sus & Warna (Add/6)',
+    shortLabel: 'Warna',
     types: [
       { symbol: 'sus2', label: 'Sus 2', formula: '1 - 2 - 5' },
       { symbol: 'sus4', label: 'Sus 4', formula: '1 - 4 - 5' },
       { symbol: '7sus4', label: '7sus4', formula: '1 - 4 - 5 - b7' },
       { symbol: 'add9', label: 'Add 9', formula: '1 - 3 - 5 - 9' },
+      { symbol: 'madd9', label: 'Min Add9', formula: '1 - b3 - 5 - 9' },
       { symbol: '6', label: 'Maj 6', formula: '1 - 3 - 5 - 6' },
       { symbol: 'm6', label: 'Min 6', formula: '1 - b3 - 5 - 6' },
+      { symbol: '6/9', label: '6/9', formula: '1 - 3 - 5 - 6 - 9' },
     ],
   },
   {
@@ -228,13 +302,20 @@ export const CHORD_TYPE_CATEGORIES: ChordTypeCategory[] = [
       { symbol: '9', label: 'Dom 9', formula: '1 - 3 - 5 - b7 - 9' },
       { symbol: 'maj9', label: 'Maj 9', formula: '1 - 3 - 5 - 7 - 9' },
       { symbol: 'm9', label: 'Min 9', formula: '1 - b3 - 5 - b7 - 9' },
-      { symbol: '11', label: '11th', formula: '1 - 3 - 5 - b7 - 9 - 11' },
+      { symbol: '11', label: 'Dom 11', formula: '1 - 3 - 5 - b7 - 9 - 11' },
+      { symbol: 'm11', label: 'Min 11', formula: '1 - b3 - 5 - b7 - 9 - 11' },
+      { symbol: '13', label: 'Dom 13', formula: '1 - 3 - 5 - b7 - 9 - 13' },
+      { symbol: 'm13', label: 'Min 13', formula: '1 - b3 - 5 - b7 - 9 - 13' },
+      { symbol: 'maj7#11', label: 'Maj7 #11', formula: '1 - 3 - 5 - 7 - #11' },
     ],
   },
   {
-    category: 'Diminished & Augmented',
-    shortLabel: 'Dim/Aug',
+    category: 'Altered & Dim/Aug',
+    shortLabel: 'Alt/Dim',
     types: [
+      { symbol: '7#9', label: '7#9 (Hendrix)', formula: '1 - 3 - 5 - b7 - #9' },
+      { symbol: '7b9', label: '7b9', formula: '1 - 3 - 5 - b7 - b9' },
+      { symbol: '7b13', label: '7b13', formula: '1 - 3 - 5 - b7 - b13' },
       { symbol: 'dim', label: 'Dim', formula: '1 - b3 - b5' },
       { symbol: 'dim7', label: 'Dim 7', formula: '1 - b3 - b5 - bb7' },
       { symbol: 'm7b5', label: 'Half-Dim (ø)', formula: '1 - b3 - b5 - b7' },
