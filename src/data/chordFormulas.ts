@@ -178,3 +178,68 @@ export const CHORD_FORMULAS: Record<string, ChordFormula> = {
     example: 'C5 = C - G'
   }
 };
+
+export interface ChordTypeCategory {
+  category: string;
+  shortLabel: string;
+  types: {
+    symbol: string;
+    label: string;
+    formula: string;
+  }[];
+}
+
+export const CHORD_TYPE_CATEGORIES: ChordTypeCategory[] = [
+  {
+    category: 'Utama',
+    shortLabel: 'Utama',
+    types: [
+      { symbol: '', label: 'Mayor', formula: '1 - 3 - 5' },
+      { symbol: 'm', label: 'Minor', formula: '1 - b3 - 5' },
+      { symbol: '5', label: 'Power', formula: '1 - 5' },
+    ],
+  },
+  {
+    category: 'Seventh (7th)',
+    shortLabel: '7th',
+    types: [
+      { symbol: '7', label: 'Dom 7', formula: '1 - 3 - 5 - b7' },
+      { symbol: 'maj7', label: 'Maj 7', formula: '1 - 3 - 5 - 7' },
+      { symbol: 'm7', label: 'Min 7', formula: '1 - b3 - 5 - b7' },
+      { symbol: 'mmaj7', label: 'Min/Maj7', formula: '1 - b3 - 5 - 7' },
+    ],
+  },
+  {
+    category: 'Suspended & Add',
+    shortLabel: 'Sus/Add',
+    types: [
+      { symbol: 'sus2', label: 'Sus 2', formula: '1 - 2 - 5' },
+      { symbol: 'sus4', label: 'Sus 4', formula: '1 - 4 - 5' },
+      { symbol: '7sus4', label: '7sus4', formula: '1 - 4 - 5 - b7' },
+      { symbol: 'add9', label: 'Add 9', formula: '1 - 3 - 5 - 9' },
+      { symbol: '6', label: 'Maj 6', formula: '1 - 3 - 5 - 6' },
+      { symbol: 'm6', label: 'Min 6', formula: '1 - b3 - 5 - 6' },
+    ],
+  },
+  {
+    category: 'Extended (9/11/13)',
+    shortLabel: 'Ext',
+    types: [
+      { symbol: '9', label: 'Dom 9', formula: '1 - 3 - 5 - b7 - 9' },
+      { symbol: 'maj9', label: 'Maj 9', formula: '1 - 3 - 5 - 7 - 9' },
+      { symbol: 'm9', label: 'Min 9', formula: '1 - b3 - 5 - b7 - 9' },
+      { symbol: '11', label: '11th', formula: '1 - 3 - 5 - b7 - 9 - 11' },
+    ],
+  },
+  {
+    category: 'Diminished & Augmented',
+    shortLabel: 'Dim/Aug',
+    types: [
+      { symbol: 'dim', label: 'Dim', formula: '1 - b3 - b5' },
+      { symbol: 'dim7', label: 'Dim 7', formula: '1 - b3 - b5 - bb7' },
+      { symbol: 'm7b5', label: 'Half-Dim (ø)', formula: '1 - b3 - b5 - b7' },
+      { symbol: 'aug', label: 'Aug (+)', formula: '1 - 3 - #5' },
+      { symbol: 'aug7', label: 'Aug 7', formula: '1 - 3 - #5 - b7' },
+    ],
+  },
+];

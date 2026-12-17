@@ -17,6 +17,7 @@ import {
   X,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
   ArrowRight,
 } from 'lucide-react';
 import { sound } from '../../utils/audioEngine';
@@ -39,6 +40,7 @@ interface ProgressionFretboardDiagramProps {
   onDisplayLabelModeChange: (mode: 'note' | 'degree') => void;
   patternIndex: number;
   onPatternIndexChange: (idx: number) => void;
+  onOpenScalePicker?: () => void;
 }
 
 const FULL_NECK_MAX_FRET = 17;
@@ -71,6 +73,7 @@ export const ProgressionFretboardDiagram: React.FC<ProgressionFretboardDiagramPr
   onDisplayLabelModeChange,
   patternIndex,
   onPatternIndexChange,
+  onOpenScalePicker,
 }) => {
   const [isFullscreenOpen, setIsFullscreenOpen] = useState(false);
   const [activePluckedNoteKey, setActivePluckedNoteKey] = useState<string | null>(null);
@@ -290,20 +293,29 @@ export const ProgressionFretboardDiagram: React.FC<ProgressionFretboardDiagramPr
 
   return (
     <>
-      <div className="w-full bg-[#FFFFFF] border border-[#E5E4DE] rounded-2xl p-4 sm:p-5 shadow-2xs space-y-3.5">
-        {/* 1. Top Header: Scale + Mode Toggle + Full Neck Trigger */}
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-2.5 pb-3 border-b border-[#F0EFEA]">
-          <div className="flex items-center gap-2 min-w-0">
-            <span className="px-2.5 py-1 bg-[#1C1917] text-[#FAF9F5] rounded-xl font-mono font-black text-xs sm:text-sm shadow-xs shrink-0 whitespace-nowrap">
+      <div className="w-full bg-[#FFFFFF] border border-[#E5E4DE] rounded-2xl p-3 sm:p-4 shadow-2xs space-y-3">
+        {/* 1. Single-Row Header: Solo Scale Chip + Mode Toggle + Full Neck */}
+        <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[#F0EFEA]">
+          {onOpenScalePicker ? (
+            <button
+              type="button"
+              onClick={onOpenScalePicker}
+              className="px-2.5 py-1.5 bg-[#1C1917] hover:bg-[#292524] text-[#FAF9F5] rounded-xl font-mono font-black text-xs sm:text-sm shadow-2xs flex items-center gap-1.5 min-w-0 cursor-pointer transition active:scale-95"
+              title="Ganti skala solo untuk jamming di atas progresi ini"
+            >
+              <span className="truncate">
+                {displayRoot} {selectedScale.name}
+              </span>
+              <ChevronDown className="w-3.5 h-3.5 text-[#FAF9F5]/80 shrink-0" />
+            </button>
+          ) : (
+            <span className="px-2.5 py-1 bg-[#1C1917] text-[#FAF9F5] rounded-xl font-mono font-black text-xs sm:text-sm shadow-2xs truncate">
               {displayRoot} {selectedScale.name}
             </span>
-            <span className="text-[11px] font-mono text-[#78716C] truncate">
-              Latihan Melodi
-            </span>
-          </div>
+          )}
 
           <div className="flex items-center gap-1.5 shrink-0">
-            <div className="flex items-center bg-[#FAF9F5] border border-[#E5E4DE] p-0.5 rounded-xl shadow-2xs text-[10.5px] font-mono font-bold">
+            <div className="flex items-center bg-[#FAF9F5] border border-[#E5E4DE] p-0.5 rounded-xl text-[10.5px] font-mono font-bold">
               <button
                 type="button"
                 onClick={() => onDisplayLabelModeChange('note')}
@@ -331,11 +343,12 @@ export const ProgressionFretboardDiagram: React.FC<ProgressionFretboardDiagramPr
             <button
               type="button"
               onClick={() => setIsFullscreenOpen(true)}
-              className="px-2.5 py-1.5 rounded-xl bg-[#FAF9F5] hover:bg-[#FFFBEB] border border-[#E5E4DE] hover:border-[#D97706] flex items-center gap-1 text-[10.5px] font-mono text-[#D97706] font-extrabold transition cursor-pointer shadow-2xs active:scale-95"
+              className="px-2.5 py-1.5 rounded-xl bg-[#FAF9F5] hover:bg-[#FFFBEB] border border-[#E5E4DE] hover:border-[#D97706] flex items-center gap-1 text-[10.5px] font-mono text-[#D97706] font-extrabold transition cursor-pointer active:scale-95 whitespace-nowrap"
               title="Buka Full Neck Layar Penuh (Fret 0–17)"
             >
-              <Maximize2 className="w-3 h-3" />
-              <span>Full Neck</span>
+              <Maximize2 className="w-3 h-3 shrink-0" />
+              <span className="hidden sm:inline">Full Neck</span>
+              <span className="sm:hidden">Full</span>
             </button>
           </div>
         </div>
@@ -661,22 +674,22 @@ export const ProgressionFretboardDiagram: React.FC<ProgressionFretboardDiagramPr
         </div>
 
         {/* 5. Color Legend */}
-        <div className="pt-2.5 border-t border-[#F0EFEA] flex flex-wrap items-center justify-center gap-3 sm:gap-4 text-[10px] font-mono text-[#78716C]">
+        <div className="pt-2 border-t border-[#F0EFEA] flex flex-wrap items-center justify-center gap-3 sm:gap-4 text-[10.5px] font-mono">
           <div className="flex items-center gap-1.5">
-            <span className="w-3 h-3 rounded-full bg-[#1C1917] border border-[#1C1917] inline-block shadow-2xs" />
-            <span className="font-extrabold text-[#1C1917]">
-              {activeChordInfo ? `Root Akor (${activeChordInfo.symbol})` : `Root (${displayRoot})`}
+            <span className="w-2.5 h-2.5 rounded-full bg-[#1C1917] inline-block" />
+            <span className="font-bold text-[#1C1917]">
+              {activeChordInfo ? `Root (${activeChordInfo.symbol})` : `Root (${displayRoot})`}
             </span>
           </div>
           {activeChordInfo && (
             <div className="flex items-center gap-1.5">
-              <span className="w-3 h-3 rounded-full bg-[#D97706] border border-[#B45309] inline-block shadow-2xs" />
-              <span className="font-extrabold text-[#D97706]">Nada Triad Akor</span>
+              <span className="w-2.5 h-2.5 rounded-full bg-[#D97706] inline-block" />
+              <span className="font-bold text-[#D97706]">Triad Akor</span>
             </div>
           )}
           <div className="flex items-center gap-1.5">
-            <span className="w-3 h-3 rounded-full bg-[#FAF9F5] border border-[#D6D3D1] inline-block shadow-2xs" />
-            <span className="font-medium text-[#78716C]">Jalur Skala</span>
+            <span className="w-2.5 h-2.5 rounded-full bg-[#FAF9F5] border border-[#A8A29E] inline-block" />
+            <span className="font-semibold text-[#57534E]">Jalur Skala</span>
           </div>
         </div>
       </div>

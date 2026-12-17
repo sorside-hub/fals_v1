@@ -279,11 +279,11 @@ export function getSectionChordsLine(section: ProgressionSection): string {
       const chords = bar.cells
         .filter((c) => c.action === 'chord' && c.chord)
         .map((c) => c.chord);
-      if (chords.length > 0) return chords.join(' / ');
+      if (chords.length > 0) return chords.join(' ');
       const hasRest = bar.cells.every((c) => c.action === 'rest');
       return hasRest ? '×' : '—';
     })
-    .join(' - ');
+    .join(' | ');
 }
 
 /**
@@ -594,8 +594,8 @@ export function getDiatonicChordPalette(
     roles = ['Tonik Lydian', 'Khas II', 'Median', 'Tritone #4', 'Dominan', 'Relatif', 'Leading'];
   } else if (scaleId === 'locrian') {
     baseIntervals = [0, 1, 3, 5, 6, 8, 10];
-    qualities = ['m7b5', '', 'm', 'm', '', '', 'm'];
-    romans = ['iø', 'bII', 'biii', 'iv', 'bV', 'bVI', 'bvii'];
+    qualities = ['dim', '', 'm', 'm', '', '', 'm'];
+    romans = ['i°', 'bII', 'biii', 'iv', 'bV', 'bVI', 'bvii'];
     roles = ['Tonik Loc', 'Subtonik bII', 'Median', 'Subdominan', 'Khas bV', 'Submedian', 'Subtonik'];
   } else if (isMinorFamily) {
     baseIntervals = [0, 2, 3, 5, 7, 8, 10];
@@ -611,28 +611,108 @@ export function getDiatonicChordPalette(
     role: roles[idx],
   }));
 
-  const extensions: DiatonicChordOption[] = [];
+  let extensions: DiatonicChordOption[] = [];
   if (scaleId === 'blues') {
-    extensions.push(
+    extensions = [
       { symbol: `${notes[0]}7`, roman: 'I7', role: 'Blues Tonik', isExtension: true },
       { symbol: `${notes[3]}7`, roman: 'IV7', role: 'Blues Sub', isExtension: true },
-      { symbol: `${notes[4]}7`, roman: 'V7', role: 'Blues Dom', isExtension: true }
-    );
-  } else if (isMinorFamily) {
-    extensions.push(
-      { symbol: `${notes[0]}m7`, roman: 'i7', role: 'Minor 7', isExtension: true },
-      { symbol: `${notes[4]}7`, roman: 'V7', role: 'Harmonik Dom', isExtension: true },
+      { symbol: `${notes[4]}7`, roman: 'V7', role: 'Blues Dom', isExtension: true },
+      { symbol: `${notes[0]}m7`, roman: 'i7', role: 'Minor Blues', isExtension: true },
+      { symbol: `${notes[3]}m7`, roman: 'iv7', role: 'Minor Sub', isExtension: true },
+      { symbol: `${notes[2]}maj7`, roman: 'bIIImaj7', role: 'Mewah bIII', isExtension: true },
+      { symbol: `${notes[6]}7`, roman: 'bVII7', role: 'Subtonik 7', isExtension: true },
+    ];
+  } else if (scaleId === 'harmonic-minor') {
+    extensions = [
+      { symbol: `${notes[0]}mmaj7`, roman: 'i(maj7)', role: 'Tonik Min/Maj7', isExtension: true },
+      { symbol: `${notes[1]}m7b5`, roman: 'iiø', role: 'Half-Dim ii', isExtension: true },
+      { symbol: `${notes[3]}m7`, roman: 'iv7', role: 'Subdominan', isExtension: true },
+      { symbol: `${notes[4]}7`, roman: 'V7', role: 'Dominan V7', isExtension: true },
       { symbol: `${notes[5]}maj7`, roman: 'VImaj7', role: 'Mewah VI', isExtension: true },
-      { symbol: `${notes[2]}maj7`, roman: 'IIImaj7', role: 'Mewah III', isExtension: true }
-    );
+      { symbol: `${notes[6]}dim7`, roman: 'vii°7', role: 'Dim 7th', isExtension: true },
+      { symbol: `${notes[0]}m7`, roman: 'i7', role: 'Minor 7', isExtension: true },
+    ];
+  } else if (scaleId === 'melodic-minor') {
+    extensions = [
+      { symbol: `${notes[0]}mmaj7`, roman: 'i(maj7)', role: 'Jazz Minor', isExtension: true },
+      { symbol: `${notes[1]}m7`, roman: 'ii7', role: 'Supertonik', isExtension: true },
+      { symbol: `${notes[3]}7`, roman: 'IV7', role: 'Lydian Dom IV7', isExtension: true },
+      { symbol: `${notes[4]}7`, roman: 'V7', role: 'Dominan V7', isExtension: true },
+      { symbol: `${notes[5]}m7b5`, roman: 'viø', role: 'Half-Dim vi', isExtension: true },
+      { symbol: `${notes[6]}m7b5`, roman: 'viiø', role: 'Altered viiø', isExtension: true },
+      { symbol: `${notes[0]}m7`, roman: 'i7', role: 'Minor 7', isExtension: true },
+    ];
+  } else if (scaleId === 'dorian') {
+    extensions = [
+      { symbol: `${notes[0]}m7`, roman: 'i7', role: 'Tonik Dorian', isExtension: true },
+      { symbol: `${notes[1]}m7`, roman: 'ii7', role: 'Supertonik', isExtension: true },
+      { symbol: `${notes[2]}maj7`, roman: 'IIImaj7', role: 'Mewah III', isExtension: true },
+      { symbol: `${notes[3]}7`, roman: 'IV7', role: 'Khas IV7', isExtension: true },
+      { symbol: `${notes[4]}m7`, roman: 'v7', role: 'Dominan m7', isExtension: true },
+      { symbol: `${notes[5]}m7b5`, roman: 'viø', role: 'Half-Dim vi', isExtension: true },
+      { symbol: `${notes[6]}maj7`, roman: 'VIImaj7', role: 'Subtonik maj7', isExtension: true },
+    ];
+  } else if (scaleId === 'mixolydian') {
+    extensions = [
+      { symbol: `${notes[0]}7`, roman: 'I7', role: 'Khas Dom I7', isExtension: true },
+      { symbol: `${notes[1]}m7`, roman: 'ii7', role: 'Supertonik', isExtension: true },
+      { symbol: `${notes[2]}m7b5`, roman: 'iiiø', role: 'Half-Dim iii', isExtension: true },
+      { symbol: `${notes[3]}maj7`, roman: 'IVmaj7', role: 'Subdominan', isExtension: true },
+      { symbol: `${notes[4]}m7`, roman: 'v7', role: 'Minor v7', isExtension: true },
+      { symbol: `${notes[5]}m7`, roman: 'vi7', role: 'Relatif vi7', isExtension: true },
+      { symbol: `${notes[6]}maj7`, roman: 'bVIImaj7', role: 'Khas bVII', isExtension: true },
+    ];
+  } else if (scaleId === 'phrygian') {
+    extensions = [
+      { symbol: `${notes[0]}m7`, roman: 'i7', role: 'Tonik Phryg', isExtension: true },
+      { symbol: `${notes[1]}maj7`, roman: 'bIImaj7', role: 'Khas bII', isExtension: true },
+      { symbol: `${notes[2]}7`, roman: 'III7', role: 'Dominan III7', isExtension: true },
+      { symbol: `${notes[3]}m7`, roman: 'iv7', role: 'Subdominan', isExtension: true },
+      { symbol: `${notes[4]}m7b5`, roman: 'vø', role: 'Half-Dim v', isExtension: true },
+      { symbol: `${notes[5]}maj7`, roman: 'bVImaj7', role: 'Submedian', isExtension: true },
+      { symbol: `${notes[6]}m7`, roman: 'bvii7', role: 'Subtonik m7', isExtension: true },
+    ];
+  } else if (scaleId === 'lydian') {
+    extensions = [
+      { symbol: `${notes[0]}maj7`, roman: 'Imaj7', role: 'Tonik Lydian', isExtension: true },
+      { symbol: `${notes[1]}7`, roman: 'II7', role: 'Khas II7', isExtension: true },
+      { symbol: `${notes[2]}m7`, roman: 'iii7', role: 'Median iii7', isExtension: true },
+      { symbol: `${notes[3]}m7b5`, roman: '#ivø', role: 'Tritone #ivø', isExtension: true },
+      { symbol: `${notes[4]}maj7`, roman: 'Vmaj7', role: 'Dominan maj7', isExtension: true },
+      { symbol: `${notes[5]}m7`, roman: 'vi7', role: 'Relatif vi7', isExtension: true },
+      { symbol: `${notes[6]}m7`, roman: 'vii7', role: 'Leading vii7', isExtension: true },
+    ];
+  } else if (scaleId === 'locrian') {
+    extensions = [
+      { symbol: `${notes[0]}m7b5`, roman: 'iø', role: 'Tonik Half-Dim', isExtension: true },
+      { symbol: `${notes[1]}maj7`, roman: 'bIImaj7', role: 'Subtonik bII', isExtension: true },
+      { symbol: `${notes[2]}m7`, roman: 'biii7', role: 'Median m7', isExtension: true },
+      { symbol: `${notes[3]}m7`, roman: 'iv7', role: 'Subdominan', isExtension: true },
+      { symbol: `${notes[4]}maj7`, roman: 'bVmaj7', role: 'Khas bV', isExtension: true },
+      { symbol: `${notes[5]}7`, roman: 'bVI7', role: 'Submedian 7', isExtension: true },
+      { symbol: `${notes[6]}m7`, roman: 'bvii7', role: 'Subtonik m7', isExtension: true },
+    ];
+  } else if (isMinorFamily) {
+    extensions = [
+      { symbol: `${notes[0]}m7`, roman: 'i7', role: 'Tonik m7', isExtension: true },
+      { symbol: `${notes[1]}m7b5`, roman: 'iiø', role: 'Half-Dim ii', isExtension: true },
+      { symbol: `${notes[2]}maj7`, roman: 'IIImaj7', role: 'Mewah III', isExtension: true },
+      { symbol: `${notes[3]}m7`, roman: 'iv7', role: 'Subdominan m7', isExtension: true },
+      { symbol: `${notes[4]}m7`, roman: 'v7', role: 'Minor v7', isExtension: true },
+      { symbol: `${notes[5]}maj7`, roman: 'VImaj7', role: 'Mewah VI', isExtension: true },
+      { symbol: `${notes[6]}7`, roman: 'VII7', role: 'Subtonik VII7', isExtension: true },
+      { symbol: `${notes[4]}7`, roman: 'V7', role: 'Dom Harmonik', isExtension: true },
+    ];
   } else {
-    extensions.push(
+    extensions = [
       { symbol: `${notes[0]}maj7`, roman: 'Imaj7', role: 'Jazzy I', isExtension: true },
       { symbol: `${notes[1]}m7`, roman: 'ii7', role: 'Jazzy ii', isExtension: true },
+      { symbol: `${notes[2]}m7`, roman: 'iii7', role: 'Halus iii7', isExtension: true },
       { symbol: `${notes[3]}maj7`, roman: 'IVmaj7', role: 'Indie IV', isExtension: true },
       { symbol: `${notes[4]}7`, roman: 'V7', role: 'Tegang V7', isExtension: true },
-      { symbol: `${notes[5]}m7`, roman: 'vi7', role: 'Chill vi7', isExtension: true }
-    );
+      { symbol: `${notes[5]}m7`, roman: 'vi7', role: 'Chill vi7', isExtension: true },
+      { symbol: `${notes[6]}m7b5`, roman: 'viiø', role: 'Half-Dim vii', isExtension: true },
+    ];
   }
 
   return [...diatonics, ...extensions];
